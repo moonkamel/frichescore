@@ -769,6 +769,22 @@ def mentions(request: Request):
     return _site_page("mentions-legales.html", request)
 
 
+def _guides() -> list[str]:
+    return sorted(p.stem for p in (SITE / "guides").glob("*.html") if p.stem != "index")
+
+
+@app.get("/guides")
+def guides_index(request: Request):
+    return _site_page("guides/index.html", request)
+
+
+@app.get("/guides/{slug}")
+def guide(slug: str, request: Request):
+    if slug not in _guides():
+        raise HTTPException(404, "guide introuvable")
+    return _site_page(f"guides/{slug}.html", request)
+
+
 @app.get("/robots.txt")
 def robots(request: Request):
     u = _site_url(request)
@@ -779,7 +795,10 @@ def robots(request: Request):
 def sitemap(request: Request):
     u = _site_url(request)
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-           f"  <url><loc>{u}/</loc><changefreq>monthly</changefreq><priority>1.0</priority></url>\n</urlset>\n")
+           f"  <url><loc>{u}/</loc><changefreq>monthly</changefreq><priority>1.0</priority></url>\n"
+           f"  <url><loc>{u}/guides</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>\n"
+           + "".join(f"  <url><loc>{u}/guides/{g}</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>\n" for g in _guides())
+           + "</urlset>\n")
     return Response(xml, media_type="application/xml")
 
 

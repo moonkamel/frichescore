@@ -242,7 +242,7 @@ démonstration). En ligne (`FRICHESCORE_AUTH=1`), elle est servie à la racine `
 en local, elle reste consultable sous `/presentation`. Les demandes de démonstration sont enregistrées en base et
 listées dans l'onglet **Organismes** (administrateur de la plateforme). Régler `FRICHESCORE_SITE_URL`
 (ex. `https://www.mondomaine.fr`) pour l'URL canonique, `robots.txt` et `sitemap.xml`. Les mentions légales
-(`site/mentions-legales.html`) contiennent des champs **[À compléter]** avant publication. Étude de mots-clés :
+(`site/mentions-legales.html`) contiennent des champs **[À compléter]** avant publication. Cinq guides sourcés sont publiés sous `/guides` (générés par `scripts/construire_guides.py`). Étude de mots-clés :
 [`docs/referencement.md`](docs/referencement.md).
 
 ## Extraction de documents par l'IA (optionnelle)

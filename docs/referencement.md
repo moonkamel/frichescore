@@ -41,7 +41,7 @@ Source : OpenSEO (données Google France, volumes mensuels moyens), projet « Fr
 3. La page d'accueil reprend ces termes (titre, H1/H2, FAQ balisée en données structurées `FAQPage`), sans les répéter
    artificiellement.
 
-## Pages guides à écrire ensuite (par priorité)
+## Pages guides (publiées le 29/11/2026, sous /guides)
 
 | Page | Mots-clés visés | Volume cumulé |
 |---|---|---:|
@@ -51,7 +51,8 @@ Source : OpenSEO (données Google France, volumes mensuels moyens), projet « Fr
 | Cartofriches : utiliser l'inventaire national (et aller plus loin) | cartofriches, urbansimul | ~1 900 |
 | Fonds friches / Fonds vert : calendrier et éligibilité | fonds friches, fonds vert friches | ~330 |
 
-Chaque guide renvoie vers la démonstration ; l'outil sert de preuve (captures, exemples chiffrés).
+Chaque guide renvoie vers la démonstration. Source unique : `scripts/construire_guides.py` (modifier le contenu, puis
+`python scripts/construire_guides.py`). Dates à revoir : calendrier Fonds vert 2027, état de la proposition de loi TRACE.
 
 ## Technique (déjà en place)
 

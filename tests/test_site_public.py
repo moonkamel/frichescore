@@ -40,3 +40,15 @@ def test_formulaire_de_demo(monkeypatch):
             c.post("/api/contact", json=ok)
         assert c.post("/api/contact", json=ok).status_code == 429
         assert c.get("/api/demandes").status_code == 401  # réservé à la plateforme
+
+
+def test_guides():
+    with TestClient(app) as c:
+        idx = c.get("/guides")
+        assert idx.status_code == 200 and "basias-basol-casias-sis" in idx.text
+        for slug in ("basias-basol-casias-sis", "loi-zan-friches", "friche-industrielle", "cartofriches", "fonds-friches-fonds-vert"):
+            r = c.get(f"/guides/{slug}")
+            assert r.status_code == 200 and "<h1>" in r.text and '"@type": "FAQPage"' in r.text and "{{SITE_URL}}" not in r.text
+            assert f"/guides/{slug}</loc>" in c.get("/sitemap.xml").text
+        assert c.get("/guides/inexistant").status_code == 404
+        assert c.get("/site/guides/guides.css").status_code == 200
