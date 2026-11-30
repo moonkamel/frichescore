@@ -14,11 +14,11 @@ def test_local_vs_en_ligne(monkeypatch):
     with TestClient(app) as c:
         assert 'id="tabs"' in c.get("/").text  # local : l'application
         p = c.get("/presentation")
-        assert p.status_code == 200 and "<h1>" in p.text and "{{SITE_URL}}" not in p.text
+        assert p.status_code == 200 and "<h1" in p.text and "{{SITE_URL}}" not in p.text
         monkeypatch.setenv("FRICHESCORE_AUTH", "1")
         monkeypatch.setenv("FRICHESCORE_SITE_URL", "https://exemple.test")
         home = c.get("/").text
-        assert "Quelles friches industrielles" in home and 'rel="canonical" href="https://exemple.test/"' in home
+        assert "Sachez quelle friche" in home and 'rel="canonical" href="https://exemple.test/"' in home
         assert 'id="tabs"' in c.get("/app").text  # l'application, accessible sans session (écran de connexion)
         assert c.get("/site/assets/ecran-classement.webp").status_code == 200
         assert "Sitemap: https://exemple.test/sitemap.xml" in c.get("/robots.txt").text

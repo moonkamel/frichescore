@@ -45,261 +45,582 @@
   ]
 }
 </script>
+<meta name="theme-color" content="#08141a">
+<link rel="preload" href="/site/fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="/site/hero3d.js">
 <style>
-:root{--ink:#16232b;--ink2:#3a4a53;--muted:#64737b;--line:#e3e6df;--bg:#f6f7f3;--panel:#fff;--accent:#1f6f5c;--accent2:#e3efe9;--gold:#f2b134;--dark:#13212a}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;color:var(--ink);background:var(--bg)}
-a{color:var(--accent)}img{max-width:100%;height:auto;display:block}
-.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
-header.top{position:sticky;top:0;z-index:20;background:#13212a;color:#fff}
-header.top .wrap{display:flex;align-items:center;gap:18px;height:64px}
-.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:700;font-size:19px}
-.logo{width:34px;height:34px;border-radius:8px;background:var(--accent);display:grid;place-items:center;font-weight:800;position:relative}
-.logo:after{content:"";position:absolute;right:5px;bottom:5px;width:7px;height:7px;border-radius:50%;background:var(--gold)}
-nav.menu{display:flex;gap:4px;margin-left:auto}nav.menu a{color:#c9d3d9;text-decoration:none;padding:8px 10px;border-radius:7px;font-size:15px}
-nav.menu a:hover{background:rgba(255,255,255,.08);color:#fff}
-.btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:650;padding:12px 20px;border-radius:9px;border:0;cursor:pointer;font-size:16px}
-.btn:hover{filter:brightness(1.08)}.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.35)}.btn.light{background:#fff;color:var(--accent);border:1px solid var(--line)}
-.btn.sm{padding:8px 14px;font-size:14px}
-.hero{background:linear-gradient(180deg,var(--dark) 0%,#1c3440 100%);color:#fff;padding:64px 0 0;overflow:hidden}
-.hero h1{font-size:clamp(30px,4.4vw,50px);line-height:1.1;margin:0 0 18px;max-width:820px;letter-spacing:-.02em}
-.hero p.lead{font-size:clamp(17px,2vw,20px);color:#d3dde2;max-width:720px;margin:0 0 26px}
-.hero .ctas{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}.hero .note{color:#9fb1ba;font-size:14px}
-.shot{margin-top:40px;border-radius:12px 12px 0 0;box-shadow:0 -6px 40px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);border-bottom:0}
-section{padding:72px 0}section.alt{background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-h2{font-size:clamp(25px,3vw,34px);line-height:1.2;margin:0 0 12px;letter-spacing:-.01em}
-.kicker{color:var(--accent);font-weight:700;text-transform:uppercase;font-size:13px;letter-spacing:.08em;margin-bottom:8px}
-.sub{color:var(--ink2);max-width:760px;margin:0 0 34px;font-size:18px}
-.grid{display:grid;gap:18px}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px}
-section.alt .card{background:var(--bg)}
-.card h3{margin:0 0 8px;font-size:18px}.card p{margin:0;color:var(--ink2);font-size:15.5px}
-.ico{width:40px;height:40px;border-radius:10px;background:var(--accent2);color:var(--accent);display:grid;place-items:center;font-size:20px;margin-bottom:12px}
-.tag{display:inline-block;background:#fff4dc;color:#8a5b00;border-radius:999px;font-size:12px;font-weight:700;padding:2px 9px;margin-left:6px;vertical-align:2px}
-.split{display:grid;grid-template-columns:1fr 1.15fr;gap:44px;align-items:center}
-.split img{border-radius:12px;border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.08)}
-ul.check{list-style:none;padding:0;margin:0}ul.check li{padding-left:28px;position:relative;margin:10px 0;color:var(--ink2)}
-ul.check li:before{content:"✓";position:absolute;left:0;color:var(--accent);font-weight:800}
-.steps{counter-reset:s}.steps .card{position:relative;padding-top:52px}
-.steps .card:before{counter-increment:s;content:counter(s);position:absolute;top:18px;left:22px;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
-.stat{font-size:clamp(26px,2.8vw,34px);font-weight:800;color:var(--accent);line-height:1.1}
-table.cmp{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:15px}
-table.cmp th,table.cmp td{padding:12px 14px;border-bottom:1px solid var(--line);text-align:left}table.cmp th{background:var(--bg);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-table.cmp td.c{text-align:center}table.cmp tr td:last-child{background:#f1f8f4;font-weight:600}
-.src{display:flex;flex-wrap:wrap;gap:8px}.src span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;color:var(--ink2)}
-details.faq{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:10px 0}
-details.faq summary{cursor:pointer;font-weight:650;font-size:17px}details.faq p{margin:10px 0 0;color:var(--ink2)}
-.contact{background:var(--dark);color:#fff}.contact .sub{color:#c9d3d9}
-form.demo{background:#fff;color:var(--ink);border-radius:12px;padding:24px;display:grid;gap:12px;grid-template-columns:1fr 1fr}
-form.demo label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
-form.demo input,form.demo select,form.demo textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff}
-form.demo .full{grid-column:1/-1}.hp{position:absolute;left:-5000px}
-#demo-out{font-size:15px}
-footer{background:#0e1920;color:#9fb1ba;padding:34px 0;font-size:14px}footer a{color:#c9d3d9}
-footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
-@media (max-width:960px){.g3,.g4{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr}nav.menu{display:none}}
-.btn.sm{white-space:nowrap}
-@media (max-width:620px){.hide-sm{display:none}header.top .wrap{gap:10px}.brand{font-size:17px}.g2,.g3,.g4{grid-template-columns:1fr}form.demo{grid-template-columns:1fr}section{padding:52px 0}.hero{padding-top:40px}}
+@font-face{font-family:"Space Grotesk";font-style:normal;font-weight:500;font-display:swap;src:url(/site/fonts/space-grotesk-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-style:normal;font-weight:700;font-display:swap;src:url(/site/fonts/space-grotesk-latin-700-normal.woff2) format("woff2")}
+:root{
+  --bg:#08141a;--bg2:#0b1b22;--surface:#0f222a;--surface2:#132b34;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);
+  --text:#e9f2ef;--text2:#b9cac8;--muted:#8fa4a6;--accent:#3fe0a8;--accent-d:#1f9e76;--accent-ink:#04251a;--amber:#f2b134;--red:#ff8a73;
+  --radius:16px;--ease:cubic-bezier(.2,.7,.2,1);--display:"Space Grotesk",system-ui,sans-serif;
+  --paper:#f5f7f2;--ink:#13232a;--ink2:#3c4e55;
+}
+*{box-sizing:border-box}html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;color:var(--text);background:var(--bg);overflow-x:hidden}
+img{max-width:100%;height:auto;display:block}a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--accent);color:var(--accent-ink);padding:8px 14px;border-radius:8px;z-index:100}.skip:focus{left:8px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-family:var(--display);letter-spacing:-.02em;line-height:1.08;margin:0}
+.grad{background:linear-gradient(100deg,#7df3c9 0%,#3fe0a8 40%,#f2d27a 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.kicker{display:inline-flex;align-items:center;gap:8px;color:var(--accent);font-weight:600;font-size:13px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:14px}
+.kicker:before{content:"";width:18px;height:2px;background:currentColor;border-radius:2px}
+.btn{display:inline-flex;align-items:center;gap:10px;font-weight:650;font-size:16px;padding:14px 22px;border-radius:12px;text-decoration:none;border:1px solid transparent;cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s var(--ease),background .2s;min-height:48px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);box-shadow:0 10px 30px -8px rgba(63,224,168,.55)}
+.btn.primary:hover{transform:translateY(-2px);box-shadow:0 16px 40px -10px rgba(63,224,168,.7)}
+.btn.ghost{color:var(--text);border-color:var(--line2);background:rgba(255,255,255,.03)}.btn.ghost:hover{background:rgba(255,255,255,.07)}
+.btn.sm{padding:9px 15px;font-size:14px;min-height:40px;border-radius:10px;white-space:nowrap}
+.btn svg{width:18px;height:18px}
+/* ------------------------------------------------ navigation */
+header.top{position:fixed;inset:0 0 auto 0;z-index:50;transition:background .3s,border-color .3s,backdrop-filter .3s;border-bottom:1px solid transparent}
+header.top.scrolled{background:rgba(8,20,26,.82);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);border-color:var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:22px;height:70px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font-family:var(--display);font-weight:700;font-size:20px}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#2bb889,#1f6f5c);display:grid;place-items:center;font-weight:800;position:relative;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.logo:after{content:"";position:absolute;right:5px;bottom:5px;width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px var(--amber)}
+nav.menu{display:flex;gap:2px;margin-left:auto}nav.menu a{color:var(--text2);text-decoration:none;padding:9px 12px;border-radius:9px;font-size:15px;transition:color .2s,background .2s}
+nav.menu a:hover{color:var(--text);background:rgba(255,255,255,.06)}
+/* ------------------------------------------------ hero */
+#hero{position:relative;min-height:100vh;min-height:100svh;display:flex;align-items:center;overflow:hidden;isolation:isolate}
+#hero-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+#hero:before{content:"";position:absolute;inset:0;z-index:-3;background:radial-gradient(60% 60% at 70% 55%,#0f3b33 0%,transparent 70%),radial-gradient(50% 50% at 20% 20%,#0c2a33 0%,transparent 70%),var(--bg)}
+#hero:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(8,20,26,.94) 0%,rgba(8,20,26,.7) 38%,rgba(8,20,26,0) 62%),linear-gradient(0deg,var(--bg) 0%,rgba(8,20,26,0) 28%),linear-gradient(180deg,rgba(8,20,26,.6) 0%,rgba(8,20,26,0) 22%)}
+.hero-in{padding:120px 0 90px;max-width:640px}
+.hero h1{font-size:clamp(40px,6.4vw,78px);margin-bottom:22px}
+.hero .lead{font-size:clamp(17px,1.6vw,20px);color:var(--text2);max-width:560px;margin:0 0 32px}
+.ctas{display:flex;gap:12px;flex-wrap:wrap}
+.trust{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:34px;color:var(--muted);font-size:13.5px}
+.trust b{color:var(--text2);font-weight:600}
+.hud{position:absolute;left:0;top:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .5s var(--ease);will-change:transform}
+.hud.on{opacity:1}
+.hud .card{transform:translate(-50%,calc(-100% - 18px));background:rgba(10,28,34,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line2);border-radius:12px;padding:10px 13px;min-width:190px;box-shadow:0 18px 40px -12px rgba(0,0,0,.6);font-size:13px;color:var(--text2)}
+.hud .card:after{content:"";position:absolute;left:50%;bottom:-8px;width:1px;height:8px;background:var(--line2)}
+.hud .t{color:var(--text);font-weight:650;font-size:13.5px;display:flex;align-items:center;gap:8px}
+.hud .score{font-family:var(--display);font-size:26px;font-weight:700;color:var(--accent);line-height:1}
+.hud .dot{width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px var(--amber)}
+.hero-note{position:absolute;right:20px;bottom:18px;font-size:12px;color:var(--muted);z-index:2}
+.scroll-cue{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:26px;height:40px;border:2px solid var(--line2);border-radius:14px;z-index:2}
+.scroll-cue:after{content:"";position:absolute;left:50%;top:8px;width:4px;height:8px;margin-left:-2px;border-radius:2px;background:var(--accent);animation:cue 1.8s var(--ease) infinite}
+@keyframes cue{0%{transform:translateY(0);opacity:1}80%{transform:translateY(12px);opacity:0}100%{opacity:0}}
+/* ------------------------------------------------ sections */
+section{padding:110px 0;position:relative}
+.h2{font-size:clamp(30px,4.2vw,52px);margin-bottom:16px}
+.sub{color:var(--text2);font-size:clamp(17px,1.5vw,19px);max-width:720px;margin:0 0 44px}
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+.reveal.in{opacity:1;transform:none}
+.reveal.d1{transition-delay:.08s}.reveal.d2{transition-delay:.16s}.reveal.d3{transition-delay:.24s}
+/* chiffres */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.stats>div{background:var(--bg2);padding:34px 28px}
+.stat{font-family:var(--display);font-size:clamp(40px,5vw,64px);font-weight:700;line-height:1;color:var(--text)}
+.stat small{font-size:.45em;color:var(--accent);margin-left:4px}
+.stats p{margin:12px 0 0;color:var(--text2)}
+.src-note{font-size:13px;color:var(--muted);margin-top:14px}
+/* démo interactive */
+.demo{display:grid;grid-template-columns:360px 1fr;gap:28px;align-items:start}
+.panel{background:linear-gradient(180deg,var(--surface) 0%,var(--bg2) 100%);border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:0 30px 60px -30px rgba(0,0,0,.6)}
+.ctrl{margin:0 0 22px}.ctrl label{display:flex;justify-content:space-between;font-weight:600;font-size:15px;margin-bottom:10px}
+.ctrl output{font-family:var(--display);color:var(--accent);font-weight:700}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:6px;background:linear-gradient(90deg,var(--accent) var(--p,0%),rgba(255,255,255,.12) var(--p,0%));outline-offset:6px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid var(--accent);box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:grab}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:4px solid var(--accent);cursor:grab}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.chipbtn{background:rgba(255,255,255,.05);color:var(--text2);border:1px solid var(--line2);border-radius:999px;padding:8px 13px;font-size:13.5px;cursor:pointer;min-height:38px;transition:all .2s}
+.chipbtn:hover,.chipbtn[aria-pressed=true]{background:rgba(63,224,168,.12);color:var(--accent);border-color:rgba(63,224,168,.5)}
+.verdict{border-top:1px solid var(--line);padding-top:18px;margin-top:6px;color:var(--text2);font-size:15px;min-height:72px}
+.verdict b{color:var(--text)}
+.rank{position:relative;list-style:none;margin:0;padding:0}
+.rank li{position:absolute;left:0;right:0;height:64px;display:grid;grid-template-columns:44px 1fr 150px 72px 110px;align-items:center;gap:12px;padding:0 18px;
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;transition:transform .7s var(--ease),background .4s,border-color .4s}
+.rank li.top{border-color:rgba(63,224,168,.35);background:linear-gradient(90deg,rgba(63,224,168,.09),var(--surface) 60%)}
+.rank .pos{font-family:var(--display);font-size:22px;font-weight:700;color:var(--muted)}
+.rank li.top .pos{color:var(--accent)}
+.rank .nm{font-weight:600;line-height:1.25}.rank .nm small{display:block;color:var(--muted);font-weight:400;font-size:13px}
+.bar{height:8px;border-radius:8px;background:rgba(255,255,255,.08);overflow:hidden}.bar i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#e8a33a,#3fe0a8);transition:width .7s var(--ease)}
+.rank .sc{font-family:var(--display);font-weight:700;font-size:22px;text-align:right}
+.st{font-size:12.5px;font-weight:650;border-radius:999px;padding:4px 10px;text-align:center;white-space:nowrap}
+.st.stable{background:rgba(63,224,168,.12);color:var(--accent)}.st.fragile{background:rgba(242,177,52,.14);color:var(--amber)}.st.chute{background:rgba(255,138,115,.14);color:var(--red)}
+.st.monte{background:rgba(125,243,201,.12);color:#9ff5d6}
+.cutline{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(63,224,168,.5);transition:transform .7s var(--ease)}
+.cutline span{position:absolute;right:0;top:-11px;background:var(--bg);color:var(--accent);font-size:12px;padding:0 8px;font-weight:600}
+.demo-note{color:var(--muted);font-size:13px;margin-top:12px}
+/* bento */
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.tile{position:relative;background:linear-gradient(180deg,var(--surface) 0%,var(--bg2) 100%);border:1px solid var(--line);border-radius:var(--radius);padding:26px;overflow:hidden;transition:transform .35s var(--ease),border-color .35s}
+.tile:hover{transform:translateY(-4px);border-color:rgba(63,224,168,.35)}
+.tile:before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:radial-gradient(400px circle at var(--mx,50%) var(--my,0%),rgba(63,224,168,.45),transparent 40%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .3s;pointer-events:none}
+.tile:hover:before{opacity:1}
+.tile h3{font-size:22px;margin:16px 0 8px}.tile p{color:var(--text2);margin:0;font-size:15.5px}
+.c2{grid-column:span 2}.c3{grid-column:span 3}.c4{grid-column:span 4}
+.ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(63,224,168,.1);color:var(--accent);border:1px solid rgba(63,224,168,.25)}
+.ico svg{width:22px;height:22px}
+.badge{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--amber);background:rgba(242,177,52,.12);border:1px solid rgba(242,177,52,.3);border-radius:999px;padding:3px 9px;margin-left:8px;vertical-align:4px}
+.viz{margin-top:20px}
+.ring{width:110px;height:110px}.ring circle{fill:none;stroke-width:10}.ring .bg{stroke:rgba(255,255,255,.08)}
+.ring .fg{stroke:url(#gr);stroke-linecap:round;stroke-dasharray:283;stroke-dashoffset:283;transition:stroke-dashoffset 1.6s var(--ease);transform:rotate(-90deg);transform-origin:50% 50%}
+.in .ring .fg{stroke-dashoffset:62}
+.ringwrap{display:flex;align-items:center;gap:18px}.ringwrap .big{font-family:var(--display);font-size:40px;font-weight:700}
+.dims{display:grid;gap:7px;flex:1}.dims div{display:grid;grid-template-columns:82px 1fr 28px;gap:8px;align-items:center;font-size:12.5px;color:var(--muted)}
+.dims .bar i{width:0}.in .dims .bar i{width:var(--w)}
+.range{position:relative;height:56px;margin-top:22px}
+.range .axis{position:absolute;left:0;right:0;top:30px;height:6px;border-radius:6px;background:rgba(255,255,255,.08)}
+.range .span{position:absolute;top:30px;height:6px;border-radius:6px;background:linear-gradient(90deg,#3fe0a8,#f2b134);left:22%;width:0;transition:width 1.4s var(--ease) .2s}
+.in .range .span{width:46%}
+.range .lab{position:absolute;top:0;font-size:12.5px;color:var(--text2);font-weight:600}
+.ping{position:relative;width:14px;height:14px;display:inline-block;margin-right:10px;vertical-align:-2px}
+.ping:before,.ping:after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--amber)}
+.ping:after{animation:ping 1.8s var(--ease) infinite}
+@keyframes ping{0%{transform:scale(1);opacity:.8}100%{transform:scale(3);opacity:0}}
+.sig{background:rgba(242,177,52,.07);border:1px solid rgba(242,177,52,.25);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--text2)}
+.sig b{color:var(--text)}
+.probs{display:grid;gap:9px}.probs div{display:grid;grid-template-columns:1fr 120px 44px;gap:10px;align-items:center;font-size:13.5px;color:var(--text2)}
+.probs b{font-family:var(--display);color:var(--accent);text-align:right}
+.clock{display:flex;gap:10px;align-items:flex-end;height:90px}
+.clock div{flex:1;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,rgba(63,224,168,.6),rgba(63,224,168,.08));height:0;transition:height 1.2s var(--ease)}
+.in .clock div{height:var(--h)}
+.clock-l{display:flex;gap:10px;font-size:12px;color:var(--muted);margin-top:6px}.clock-l span{flex:1;text-align:center}
+.cite{font-size:13.5px;color:var(--text2);border-left:3px solid var(--accent);padding:6px 12px;background:rgba(63,224,168,.06);border-radius:0 8px 8px 0}
+.cite mark{background:rgba(242,177,52,.25);color:var(--text);padding:0 3px;border-radius:3px}
+.q .qb{background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:14px 14px 14px 4px;padding:10px 13px;font-size:14px;color:var(--text);max-width:92%}
+.q .qa{margin:8px 0 0 auto;background:rgba(63,224,168,.1);border:1px solid rgba(63,224,168,.3);border-radius:14px 14px 4px 14px;padding:10px 13px;font-size:14px;color:var(--text2);max-width:92%;width:fit-content}
+.q .qa b{color:var(--accent)}
+.conf{display:grid;gap:8px}.conf div{display:grid;grid-template-columns:1fr 12px 66px;gap:10px;align-items:center;font-size:13.5px;color:var(--text2)}
+.conf i{width:10px;height:10px;border-radius:50%}.conf .h{background:var(--accent);box-shadow:0 0 8px var(--accent)}.conf .m{background:var(--amber)}.conf .l{background:var(--red)}
+.conf em{font-style:normal;color:var(--muted);text-align:right;font-size:12.5px}
+/* produit */
+.showcase{perspective:1600px;margin-top:10px}
+.frame{transform-origin:50% 0;transform:rotateX(calc(var(--tilt,1)*22deg)) scale(calc(1 - var(--tilt,1)*.06));transition:transform .1s linear;border-radius:18px;overflow:hidden;
+  border:1px solid var(--line2);box-shadow:0 60px 120px -40px rgba(0,0,0,.8),0 0 0 1px rgba(63,224,168,.08),0 0 120px -30px rgba(63,224,168,.35);background:#0e1d23}
+.frame .bar3{display:flex;gap:7px;padding:12px 14px;background:#0e1d23;border-bottom:1px solid var(--line)}.frame .bar3 i{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.15)}
+.tabs{display:flex;gap:8px;justify-content:center;margin:0 0 26px;flex-wrap:wrap}
+.tabs button{background:transparent;border:1px solid var(--line2);color:var(--text2);border-radius:999px;padding:10px 18px;font-size:15px;cursor:pointer;min-height:44px;transition:all .25s}
+.tabs button[aria-selected=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:650}
+.shots{position:relative}.shots img{transition:opacity .5s var(--ease)}.shots img:not(.cur){position:absolute;inset:0;opacity:0}
+/* pour qui */
+.who{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.who .tile h3{font-size:19px}
+/* sources */
+.marquee{overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.marquee .row{display:flex;gap:12px;width:max-content;animation:defile 50s linear infinite}
+.marquee:hover .row{animation-play-state:paused}
+.marquee span{white-space:nowrap;border:1px solid var(--line2);border-radius:999px;padding:10px 16px;color:var(--text2);background:rgba(255,255,255,.03);font-size:15px}
+@keyframes defile{to{transform:translateX(-50%)}}
+/* comparatif */
+.cmp{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;font-size:15.5px}
+.cmp th,.cmp td{padding:15px 18px;border-bottom:1px solid var(--line);text-align:left}.cmp tr:last-child td{border-bottom:0}
+.cmp th{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--bg2)}
+.cmp td{background:rgba(255,255,255,.015)}.cmp td.c{text-align:center;color:var(--muted)}
+.cmp td.us{text-align:center;color:var(--accent);font-weight:650;background:rgba(63,224,168,.06)}
+.cmp th.us{color:var(--accent);background:rgba(63,224,168,.08);text-align:center}
+/* guides, faq */
+.cards3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.cards3 a{text-decoration:none;color:inherit}
+.faq{max-width:860px}
+.faq details{border-bottom:1px solid var(--line);padding:20px 4px}
+.faq summary{cursor:pointer;font-family:var(--display);font-size:20px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:16px;align-items:center}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:after{content:"+";font-size:26px;color:var(--accent);transition:transform .3s var(--ease)}
+.faq details[open] summary:after{transform:rotate(45deg)}
+.faq p{color:var(--text2);margin:12px 0 0}
+/* contact */
+.cta{background:radial-gradient(60% 80% at 80% 0%,rgba(63,224,168,.16),transparent 70%),var(--bg2);border-top:1px solid var(--line)}
+.cta-grid{display:grid;grid-template-columns:1fr 1.05fr;gap:48px;align-items:start}
+form.demo-f{background:var(--paper);color:var(--ink);border-radius:20px;padding:28px;display:grid;gap:14px;grid-template-columns:1fr 1fr;box-shadow:0 40px 80px -30px rgba(0,0,0,.7)}
+form.demo-f label{font-size:13px;color:var(--ink2);display:block;margin-bottom:5px;font-weight:600}
+form.demo-f input,form.demo-f select,form.demo-f textarea{width:100%;font:inherit;padding:12px 13px;border:1px solid #d6dcd3;border-radius:10px;background:#fff;color:var(--ink);min-height:46px}
+form.demo-f input:focus,form.demo-f select:focus,form.demo-f textarea:focus{outline:2px solid #1f9e76;outline-offset:1px;border-color:#1f9e76}
+form.demo-f .full{grid-column:1/-1}.hp{position:absolute;left:-5000px}
+form.demo-f .btn.primary{background:#1f6f5c;color:#fff;box-shadow:none}
+#demo-out{font-size:15px;color:var(--ink2)}
+ul.check{list-style:none;padding:0;margin:24px 0 0}ul.check li{padding-left:30px;position:relative;margin:12px 0;color:var(--text2)}
+ul.check li:before{content:"";position:absolute;left:0;top:5px;width:18px;height:18px;border-radius:50%;background:rgba(63,224,168,.15) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233fe0a8' stroke-width='3'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/12px no-repeat}
+footer{border-top:1px solid var(--line);padding:34px 0;color:var(--muted);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}footer a{color:var(--text2)}
+/* responsive */
+@media (max-width:1020px){.demo{grid-template-columns:1fr}.bento{grid-template-columns:repeat(2,1fr)}.c2,.c3,.c4{grid-column:span 1}.who{grid-template-columns:1fr 1fr}nav.menu{display:none}.cta-grid{grid-template-columns:1fr}}
+@media (max-width:700px){section{padding:76px 0}.stats{grid-template-columns:1fr}.bento,.who,.cards3{grid-template-columns:1fr}
+  .rank li{grid-template-columns:34px 1fr 54px 92px;height:68px;padding:0 12px}.rank li .bar{display:none}
+  form.demo-f{grid-template-columns:1fr}.hide-sm{display:none}.hero-in{padding-top:110px}#hero:after{background:linear-gradient(0deg,var(--bg) 0%,rgba(8,20,26,.75) 55%,rgba(8,20,26,.35) 100%)}
+  .hud{display:none}.hero-note{left:20px;right:auto}#hero{min-height:auto}.hero-in{padding-bottom:110px}.scroll-cue{display:none}}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.reveal{opacity:1;transform:none}.frame{transform:none}}
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <a class="brand" href="#" aria-label="FricheScore, accueil"><span class="logo">F</span>FricheScore</a>
+<a class="skip" href="#main">Aller au contenu</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fe0a8"/><stop offset="1" stop-color="#f2d27a"/></linearGradient></defs></svg>
+
+<header class="top" id="top"><div class="wrap">
+  <a class="brand" href="#" aria-label="FricheScore, accueil"><span class="logo" aria-hidden="true">F</span>FricheScore</a>
   <nav class="menu" aria-label="Navigation principale">
-    <a href="#fonctionnalites">Fonctionnalités</a><a href="#methode">Méthode</a><a href="#pour-qui">Pour qui</a><a href="#donnees">Données</a><a href="/guides">Guides</a>
+    <a href="#essayer">Essayer</a><a href="#fonctionnalites">Fonctionnalités</a><a href="#produit">Produit</a><a href="#pour-qui">Pour qui</a><a href="/guides">Guides</a>
   </nav>
   <a class="btn ghost sm hide-sm" href="/app">Se connecter</a>
-  <a class="btn sm" href="#demo">Demander une démo</a>
+  <a class="btn primary sm" href="#demo">Demander une démo</a>
 </div></header>
 
-<main>
-<section class="hero">
-  <div class="wrap">
-    <h1>Quelles friches industrielles méritent une étude en premier, et pourquoi.</h1>
-    <p class="lead">FricheScore classe toutes les friches de votre territoire, chiffre les coûts de dépollution et les délais réglementaires en fourchettes, et vous dit quelle étude lancer pour ne pas vous tromper de site.</p>
-    <div class="ctas"><a class="btn" href="#demo">Demander une démonstration</a><a class="btn ghost" href="#fonctionnalites">Voir les fonctionnalités</a></div>
-    <p class="note">Pour les établissements publics fonciers, aménageurs, collectivités et développeurs. Données publiques à jour chaque nuit.</p>
-    <img class="shot" src="/site/assets/ecran-classement.webp" width="1980" height="1200" alt="Classement des friches dans FricheScore : score sur 100, cinq dimensions, facteurs déterminants, coûts de remise en état et délais" fetchpriority="high">
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <div class="kicker">Le contexte</div>
-    <h2>Avec le ZAN, les friches deviennent le premier gisement foncier</h2>
-    <p class="sub">L'objectif de zéro artificialisation nette impose de construire sans consommer de nouveaux espaces naturels et agricoles. Les friches sont nombreuses, mais chacune cache ses coûts : pollution des sols, bâti à démolir, propriétaires multiples, contraintes réglementaires. Choisir les mauvais sites coûte des études et des années.</p>
-    <div class="grid g3">
-      <div class="card"><div class="stat">90 000 à 150 000 ha</div><p>de friches industrielles estimées en France en 2020, selon le portail de l'artificialisation des sols du ministère.</p></div>
-      <div class="card"><div class="stat">5 dimensions</div><p>pour chaque usage possible : potentiel, coût de remise en état, friction réglementaire, attractivité économique, impact et financements.</p></div>
-      <div class="card"><div class="stat">0 score inventé</div><p>sans les données minimales, FricheScore refuse de noter une friche plutôt que de produire un chiffre faux.</p></div>
-    </div>
-    <p style="font-size:13px;color:var(--muted);margin-top:12px">Source : <a href="https://artificialisation.developpement-durable.gouv.fr/" rel="noopener">artificialisation.developpement-durable.gouv.fr</a>.</p>
-  </div>
-</section>
-
-<section class="alt" id="fonctionnalites">
-  <div class="wrap">
-    <div class="kicker">Fonctionnalités</div>
-    <h2>De l'inventaire à la décision</h2>
-    <p class="sub">Les outils publics disent ce qu'une friche peut devenir. FricheScore dit par laquelle commencer, combien d'études engager pour ne pas se tromper, et quand le site devient disponible.</p>
-    <div class="grid g3">
-      <div class="card"><div class="ico">▤</div><h3>Classement explicable de tout un territoire</h3><p>Un score sur 100 par usage (logement, activité, tertiaire, photovoltaïque, renaturation, équipement), avec les trois facteurs qui pèsent le plus. Pondérations réglables selon votre profil.</p></div>
-      <div class="card"><div class="ico">◉</div><h3>La fiabilité de chaque donnée</h3><p>Source, date et niveau de confiance pour chaque indicateur : la « fiche de vie de la donnée ». Un score bâti sur des données fragiles est pénalisé et signalé.</p></div>
-      <div class="card"><div class="ico">€</div><h3>Coûts cachés et délais en fourchettes</h3><p>Démolition, désamiantage, dépollution selon le signal le plus grave, viabilisation, maîtrise foncière ; délais liés au PLU, aux zones humides, au PPRi, aux ICPE. Jamais un chiffre faussement précis.</p></div>
-      <div class="card"><div class="ico">⇅</div><h3>Contre-analyse et stress test</h3><p>Dépollution × 2, délais + 12 mois, marché en baisse, simulation Monte-Carlo… ou une question en français : « et si la mairie exigeait une zone humide compensatoire ? ».</p></div>
-      <div class="card"><div class="ico">?</div><h3>Quelle étude lancer en premier <span class="tag">exclusif</span></h3><p>Pour chaque diagnostic possible, la probabilité qu'il change votre sélection. Avec un budget d'études, le programme qui évite le plus d'erreurs de choix par euro dépensé.</p></div>
-      <div class="card"><div class="ico">◆</div><h3>Signaux d'opportunité <span class="tag">exclusif</span></h3><p>Liquidation ou cession de l'entreprise propriétaire (BODACC), cessation d'activité d'une ICPE, PLU modifié, projet apparu : vous savez quand un site devient actionnable.</p></div>
-      <div class="card"><div class="ico">⏱</div><h3>Horloge ZAN et financements</h3><p>Échéances de la trajectoire ZAN et fenêtres du Fonds vert, de l'ADEME et des régions croisées avec votre short-list.</p></div>
-      <div class="card"><div class="ico">✎</div><h3>Lecture des études par l'IA</h3><p>Déposez une étude de sol ou un diagnostic : l'IA propose les valeurs avec la page et la citation exacte. Rien n'entre dans le score sans validation humaine.</p></div>
-      <div class="card"><div class="ico">⇩</div><h3>Rapports prêts pour le comité</h3><p>Rapport de pré-cadrage et fiches de synthèse en PDF, exports CSV, note d'analyse rédigée à partir du seul dossier du site, chaque chiffre vérifié.</p></div>
-    </div>
-  </div>
-</section>
-
-<section id="methode">
-  <div class="wrap">
-    <div class="split" style="align-items:start">
-      <div style="padding-top:30px">
-        <div class="kicker">Méthode</div>
-        <h2>Ne lancez que les études qui peuvent changer votre décision</h2>
-        <p class="sub" style="margin-bottom:18px">Un diagnostic de pollution coûte de quelques milliers à plusieurs dizaines de milliers d'euros. FricheScore simule les résultats plausibles de chaque étude et mesure si elle peut faire entrer ou sortir un site de votre top 10.</p>
-        <ul class="check">
-          <li>Probabilités a priori affichées et ajustées aux signaux connus (BASOL, CASIAS, ICPE)</li>
-          <li>Coûts d'études paramétrables selon vos marchés</li>
-          <li>Programme conseillé sous budget, site par site</li>
-        </ul>
+<main id="main">
+<section id="hero" class="hero" aria-labelledby="h1">
+  <canvas id="hero-canvas" aria-hidden="true"></canvas>
+  <div class="hud" id="hud-a" aria-hidden="true"><div class="card"><div class="t">Ancien site des Forges</div><div style="display:flex;align-items:baseline;gap:8px;margin-top:4px"><span class="score">79</span><span>/ 100 · logement · confiance élevée</span></div></div></div>
+  <div class="hud" id="hud-b" aria-hidden="true"><div class="card"><div class="t"><span class="dot"></span>Signal d'opportunité</div><div style="margin-top:4px">Liquidation du propriétaire — BODACC</div></div></div>
+  <div class="wrap" style="width:100%">
+    <div class="hero-in">
+      <div class="kicker reveal">Priorisation des friches industrielles</div>
+      <h1 id="h1" class="reveal d1">Sachez quelle friche <span class="grad">étudier en premier.</span></h1>
+      <p class="lead reveal d2">FricheScore classe toutes les friches de votre territoire, chiffre dépollution et délais en fourchettes, et vous dit quelle étude lancer pour ne jamais vous tromper de site.</p>
+      <div class="ctas reveal d3">
+        <a class="btn primary" href="#demo">Voir FricheScore sur mon territoire <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn ghost" href="#essayer">Essayer en direct</a>
       </div>
-      <img src="/site/assets/ecran-etudes.webp" width="1464" height="1250" loading="lazy" alt="Écran « Quelle étude lancer en premier » : programme d'études conseillé avec un budget de 40 k€ et probabilité de faire basculer la sélection">
+      <div class="trust reveal d3"><span>Données publiques mises à jour chaque nuit :</span> <b>Cartofriches</b> <b>Géorisques</b> <b>DVF</b> <b>Géoportail de l'urbanisme</b> <b>INSEE</b> <b>BODACC</b></div>
     </div>
-    <div class="grid g3 steps" style="margin-top:48px">
-      <div class="card"><h3>Choisissez votre territoire</h3><p>Département, EPCI ou communes. Les friches Cartofriches et les données publiques sont déjà chargées et mises à jour chaque nuit ; importez aussi votre propre inventaire en CSV.</p></div>
-      <div class="card"><h3>Lisez le classement</h3><p>Score par usage, facteurs déterminants, coûts et délais, fiabilité. Ajoutez vos données de terrain : le score se recalcule immédiatement.</p></div>
-      <div class="card"><h3>Décidez et suivez</h3><p>Contre-analyse, études prioritaires, portfolio des sites retenus, signaux d'opportunité et rapport de pré-cadrage pour votre comité.</p></div>
+  </div>
+  <div class="hero-note" aria-hidden="true">Illustration — friches fictives, hauteur = score</div>
+  <div class="scroll-cue" aria-hidden="true"></div>
+</section>
+
+<section aria-labelledby="h-ctx">
+  <div class="wrap">
+    <div class="kicker reveal">Le contexte</div>
+    <h2 id="h-ctx" class="h2 reveal">Avec le ZAN, chaque friche compte.<br><span style="color:var(--muted)">Chaque mauvais choix aussi.</span></h2>
+    <p class="sub reveal">Reconstruire sur une friche ne consomme pas d'espace naturel. Mais chacune cache ses coûts : pollution, bâti à démolir, propriétaires multiples, contraintes réglementaires. Choisir le mauvais site coûte des études et des années.</p>
+    <div class="stats reveal">
+      <div><div class="stat"><span data-count="20000" data-prefix="+ ">0</span></div><p>friches recensées en France en 2026 par l'inventaire national du Cerema.</p></div>
+      <div><div class="stat"><span data-count="2028">0</span></div><p>échéance d'intégration de la trajectoire ZAN dans les PLU (2027 pour les SCoT).</p></div>
+      <div><div class="stat"><span data-count="0">0</span><small>score inventé</small></div><p>sans données minimales, FricheScore refuse de noter une friche plutôt que d'afficher un chiffre faux.</p></div>
     </div>
+    <p class="src-note reveal">Sources : Cerema (Cartofriches), loi n° 2023-630 du 20 juillet 2023.</p>
   </div>
 </section>
 
-<section class="alt" id="pour-qui">
+<section id="essayer" aria-labelledby="h-try" style="background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
   <div class="wrap">
-    <div class="kicker">Pour qui</div>
-    <h2>Pensé pour ceux qui engagent le foncier</h2>
-    <div class="grid g4" style="margin-top:28px">
-      <div class="card"><h3>Établissements publics fonciers</h3><p>Hiérarchiser les sollicitations, préparer les acquisitions, justifier les choix devant le conseil d'administration.</p></div>
-      <div class="card"><h3>Aménageurs</h3><p>Repérer les sites à bilan positif, anticiper dépollution et délais, construire le compte à rebours aménageur.</p></div>
-      <div class="card"><h3>Collectivités et EPCI</h3><p>Stratégie foncière, trajectoire ZAN, PLU(i) : savoir où recycler le foncier avant d'ouvrir de nouvelles zones.</p></div>
-      <div class="card"><h3>Développeurs et énergéticiens</h3><p>Logistique, activité, photovoltaïque au sol sur terrains dégradés : trouver les friches compatibles avec votre projet.</p></div>
-    </div>
-  </div>
-</section>
-
-<section id="donnees">
-  <div class="wrap">
-    <div class="split">
-      <img src="/site/assets/ecran-fiche.webp" width="1380" height="1200" loading="lazy" alt="Fiche d'une friche dans FricheScore : score par usage, facteurs déterminants et cinq dimensions détaillées">
-      <div>
-        <div class="kicker">Données</div>
-        <h2>Les sources publiques de référence, croisées pour vous</h2>
-        <p class="sub" style="margin-bottom:18px">FricheScore interroge directement les données ouvertes de l'État et les tient à jour chaque nuit. Chaque valeur affichée renvoie à sa source.</p>
-        <div class="src">
-          <span>Cartofriches (Cerema)</span><span>Géorisques : BASIAS / CASIAS, BASOL, SIS, ICPE</span><span>Risques naturels et PPRi</span><span>DVF — valeurs foncières</span><span>Géoportail de l'urbanisme (PLU, servitudes)</span><span>Natura 2000, ZNIEFF, zones humides</span><span>INSEE : population, équipements</span><span>Zonage ABC, logements vacants (LOVAC)</span><span>Consommation d'espaces (Cerema)</span><span>Gares SNCF, transports (OpenStreetMap)</span><span>Ensoleillement (PVGIS)</span><span>BODACC</span>
+    <div class="kicker reveal">Essayez maintenant</div>
+    <h2 id="h-try" class="h2 reveal">Votre short-list résiste-t-elle au pire ?</h2>
+    <p class="sub reveal">Durcissez les hypothèses : les sites robustes tiennent, ceux bâtis sur des données fragiles s'effondrent. C'est la contre-analyse de FricheScore, en version simplifiée.</p>
+    <div class="demo reveal">
+      <div class="panel" role="group" aria-label="Hypothèses du scénario">
+        <div class="presets">
+          <button class="chipbtn" data-preset="0,0,0" aria-pressed="true">Hypothèses de base</button>
+          <button class="chipbtn" data-preset="2,12,-10" aria-pressed="false">Scénario défavorable</button>
+          <button class="chipbtn" data-preset="1,0,-25" aria-pressed="false">Marché en baisse</button>
         </div>
+        <div class="ctrl"><label for="r-pol">Coût de dépollution <output id="o-pol">× 1,0</output></label><input type="range" id="r-pol" min="1" max="3" step="0.1" value="1"></div>
+        <div class="ctrl"><label for="r-del">Délais supplémentaires <output id="o-del">+ 0 mois</output></label><input type="range" id="r-del" min="0" max="24" step="3" value="0"></div>
+        <div class="ctrl"><label for="r-mkt">Prix de marché <output id="o-mkt">0 %</output></label><input type="range" id="r-mkt" min="-30" max="10" step="5" value="0"></div>
+        <div class="verdict" id="verdict" aria-live="polite"></div>
+      </div>
+      <div>
+        <ol class="rank" id="rank" aria-label="Classement des sites"></ol>
+        <p class="demo-note">Démonstration simplifiée sur 8 sites fictifs. Dans l'outil : vos friches réelles, cinq dimensions, simulation Monte-Carlo et questions en français.</p>
       </div>
     </div>
   </div>
 </section>
 
-<section class="alt">
+<section id="fonctionnalites" aria-labelledby="h-feat">
   <div class="wrap">
-    <div class="kicker">Complémentaire des outils publics</div>
-    <h2>Cartofriches recense, FricheScore aide à décider</h2>
-    <p class="sub">Les outils publics sont gratuits et précieux : FricheScore s'appuie sur eux et y ajoute ce qui manque pour arbitrer entre des dizaines de sites.</p>
-    <div style="overflow-x:auto">
+    <div class="kicker reveal">Fonctionnalités</div>
+    <h2 id="h-feat" class="h2 reveal">De l'inventaire à la décision.</h2>
+    <p class="sub reveal">Les outils publics disent ce qu'une friche peut devenir. FricheScore dit par laquelle commencer, combien d'études engager, et quand le site devient disponible.</p>
+    <div class="bento">
+      <article class="tile c3 reveal">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 20h18M6 16V9M11 16V5M16 16v-4M21 16v-7"/></svg></div>
+        <h3>Un score explicable, par usage</h3><p>Logement, activité, tertiaire, photovoltaïque, renaturation, équipement : cinq dimensions et les trois facteurs qui pèsent le plus.</p>
+        <div class="viz ringwrap"><svg class="ring" viewBox="0 0 110 110" aria-hidden="true"><circle class="bg" cx="55" cy="55" r="45"/><circle class="fg" cx="55" cy="55" r="45"/><text x="55" y="63" text-anchor="middle" fill="#e9f2ef" font-family="Space Grotesk" font-size="26" font-weight="700">79</text></svg>
+          <div class="dims" aria-hidden="true"><div>Potentiel<span class="bar"><i style="--w:94%"></i></span>94</div><div>Coût<span class="bar"><i style="--w:66%"></i></span>66</div><div>Réglementaire<span class="bar"><i style="--w:88%"></i></span>88</div><div>Marché<span class="bar"><i style="--w:86%"></i></span>86</div></div></div>
+      </article>
+      <article class="tile c3 reveal d1">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></div>
+        <h3>Coûts cachés et délais, en fourchettes</h3><p>Démolition, amiante, dépollution selon le signal le plus grave, maîtrise foncière ; délais PLU, zones humides, PPRi. Jamais un chiffre faussement précis.</p>
+        <div class="range" aria-hidden="true"><span class="lab" style="left:20%">0,8 M€</span><span class="lab" style="left:62%">2,1 M€</span><div class="axis"></div><div class="span"></div></div>
+      </article>
+      <article class="tile c2 reveal">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2M12 17h.01"/></svg></div>
+        <h3>Quelle étude lancer <span class="badge">Exclusif</span></h3><p>La probabilité que chaque diagnostic change votre sélection, et le meilleur programme pour votre budget.</p>
+        <div class="viz probs" aria-hidden="true"><div>Étude historique — Site B<span class="bar"><i style="width:93%"></i></span><b>93 %</b></div><div>Relevé de propriété — Site E<span class="bar"><i style="width:55%"></i></span><b>55 %</b></div><div>Zones humides — Site A<span class="bar"><i style="width:10%"></i></span><b>10 %</b></div></div>
+      </article>
+      <article class="tile c2 reveal d1">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12h3l3-8 4 16 3-8h7"/></svg></div>
+        <h3>Signaux d'opportunité <span class="badge">Exclusif</span></h3><p>Liquidation du propriétaire, cessation d'une installation classée, PLU modifié : vous savez quand un site devient actionnable.</p>
+        <div class="viz sig"><span class="ping" aria-hidden="true"></span><b>Procédure collective</b> visant la société propriétaire — BODACC</div>
+      </article>
+      <article class="tile c2 reveal d2">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/></svg></div>
+        <h3>Contre-analyse</h3><p>Stress test, Monte-Carlo ou une question en français : « et si la mairie exigeait une zone humide compensatoire ? ».</p>
+        <div class="viz q" aria-hidden="true"><div class="qb">Et si la dépollution coûtait deux fois plus cher ?</div><div class="qa"><b>2 sites sur 3</b> restent dans le top · 1 s'effondre</div></div>
+      </article>
+      <article class="tile c2 reveal">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></div>
+        <h3>Horloge ZAN et financements</h3><p>Échéances 2027-2031 et fenêtres Fonds vert, ADEME, régions croisées avec votre short-list.</p>
+        <div class="viz" aria-hidden="true"><div class="clock"><div style="--h:40%"></div><div style="--h:62%"></div><div style="--h:85%"></div><div style="--h:100%"></div></div><div class="clock-l"><span>2026</span><span>2027</span><span>2028</span><span>2031</span></div></div>
+      </article>
+      <article class="tile c2 reveal d1">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></div>
+        <h3>Vos études lues par l'IA</h3><p>Valeurs proposées avec la page et la citation exacte. Rien n'entre dans le score sans validation humaine.</p>
+        <div class="viz cite" aria-hidden="true">p. 14 — « teneurs en <mark>hydrocarbures C10-C40</mark> supérieures aux valeurs de référence sur 2 sondages »</div>
+      </article>
+      <article class="tile c2 reveal d2">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div>
+        <h3>La fiabilité de chaque donnée</h3><p>Source, date et niveau de confiance pour chaque indicateur. Un score bâti sur des données fragiles est pénalisé et signalé.</p>
+        <div class="viz conf" aria-hidden="true"><div><span>Pollution · BASOL</span><i class="h"></i><em>2024</em></div><div><span>Prix · DVF</span><i class="h"></i><em>2025</em></div><div><span>Bâti · visite</span><i class="m"></i><em>2019</em></div><div><span>Propriété</span><i class="l"></i><em>manquant</em></div></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="produit" aria-labelledby="h-prod" style="padding-top:40px">
+  <div class="wrap">
+    <div style="text-align:center">
+      <div class="kicker reveal">Le produit</div>
+      <h2 id="h-prod" class="h2 reveal">Conçu pour décider, pas pour contempler.</h2>
+      <p class="sub reveal" style="margin-left:auto;margin-right:auto">Un classement lisible en dix secondes, une fiche complète en un clic, un rapport prêt pour votre comité.</p>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Écrans du produit">
+      <button role="tab" aria-selected="true" aria-controls="shots" data-shot="0">Classement</button>
+      <button role="tab" aria-selected="false" aria-controls="shots" data-shot="1">Fiche d'une friche</button>
+      <button role="tab" aria-selected="false" aria-controls="shots" data-shot="2">Études prioritaires</button>
+    </div>
+    <div class="showcase"><div class="frame" id="frame"><div class="bar3" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="shots" id="shots" role="tabpanel">
+        <img class="cur" src="/site/assets/ecran-classement.webp" width="1980" height="1200" loading="lazy" alt="Classement des friches : score sur 100, cinq dimensions, facteurs déterminants, coûts et délais">
+        <img src="/site/assets/ecran-fiche.webp" width="1380" height="1200" loading="lazy" alt="Fiche d'une friche : score par usage, facteurs déterminants et cinq dimensions détaillées">
+        <img src="/site/assets/ecran-etudes.webp" width="1464" height="1250" loading="lazy" alt="Études prioritaires : programme conseillé sous budget et probabilité de faire basculer la sélection">
+      </div></div></div>
+  </div>
+</section>
+
+<section id="pour-qui" aria-labelledby="h-who">
+  <div class="wrap">
+    <div class="kicker reveal">Pour qui</div>
+    <h2 id="h-who" class="h2 reveal">Pour ceux qui engagent le foncier.</h2>
+    <div class="who" style="margin-top:34px">
+      <article class="tile reveal"><h3>Établissements publics fonciers</h3><p>Hiérarchiser les sollicitations, préparer les acquisitions, justifier chaque choix devant le conseil d'administration.</p></article>
+      <article class="tile reveal d1"><h3>Aménageurs</h3><p>Repérer les sites à bilan positif, anticiper dépollution et délais, construire le compte à rebours aménageur.</p></article>
+      <article class="tile reveal d2"><h3>Collectivités et EPCI</h3><p>Trajectoire ZAN, PLU(i), stratégie foncière : recycler avant d'ouvrir de nouvelles zones.</p></article>
+      <article class="tile reveal d3"><h3>Développeurs et énergéticiens</h3><p>Logistique, activité, photovoltaïque sur terrains dégradés : trouver les friches compatibles.</p></article>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="h-src" style="padding-top:20px">
+  <div class="wrap">
+    <div class="kicker reveal">Données</div>
+    <h2 id="h-src" class="h2 reveal">Les sources publiques de référence, croisées pour vous.</h2>
+    <p class="sub reveal">Interrogées directement, mises à jour chaque nuit. Chaque valeur affichée renvoie à sa source et à sa date.</p>
+  </div>
+  <div class="marquee reveal" aria-label="Sources de données">
+    <div class="row">
+      <span>Cartofriches · Cerema</span><span>Géorisques · CASIAS, BASOL, SIS, ICPE</span><span>Risques naturels et PPRi</span><span>DVF · valeurs foncières</span><span>Géoportail de l'urbanisme · PLU, servitudes</span><span>Natura 2000 · ZNIEFF · zones humides</span><span>INSEE · population, équipements</span><span>Zonage ABC · logements vacants</span><span>Consommation d'espaces · Cerema</span><span>Gares SNCF · OpenStreetMap</span><span>PVGIS · ensoleillement</span><span>BODACC · annonces légales</span>
+      <span aria-hidden="true">Cartofriches · Cerema</span><span aria-hidden="true">Géorisques · CASIAS, BASOL, SIS, ICPE</span><span aria-hidden="true">Risques naturels et PPRi</span><span aria-hidden="true">DVF · valeurs foncières</span><span aria-hidden="true">Géoportail de l'urbanisme · PLU, servitudes</span><span aria-hidden="true">Natura 2000 · ZNIEFF · zones humides</span><span aria-hidden="true">INSEE · population, équipements</span><span aria-hidden="true">Zonage ABC · logements vacants</span><span aria-hidden="true">Consommation d'espaces · Cerema</span><span aria-hidden="true">Gares SNCF · OpenStreetMap</span><span aria-hidden="true">PVGIS · ensoleillement</span><span aria-hidden="true">BODACC · annonces légales</span>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="h-cmp" style="padding-top:40px">
+  <div class="wrap">
+    <div class="kicker reveal">Complémentaire des outils publics</div>
+    <h2 id="h-cmp" class="h2 reveal">Cartofriches recense. FricheScore décide.</h2>
+    <p class="sub reveal">Les outils publics sont gratuits et précieux : FricheScore s'appuie sur eux et ajoute ce qui manque pour arbitrer entre des dizaines de sites.</p>
+    <div style="overflow-x:auto" class="reveal">
     <table class="cmp">
-      <thead><tr><th></th><th>Inventaires et indices publics</th><th>FricheScore</th></tr></thead>
+      <thead><tr><th scope="col"></th><th scope="col" style="text-align:center">Inventaires et indices publics</th><th scope="col" class="us">FricheScore</th></tr></thead>
       <tbody>
-        <tr><td>Inventaire des friches</td><td class="c">✓</td><td class="c">✓ importé et enrichi</td></tr>
-        <tr><td>Pertinence par usage</td><td class="c">✓</td><td class="c">✓ explicable, pondérable</td></tr>
-        <tr><td>Classement de tout un territoire</td><td class="c">—</td><td class="c">✓</td></tr>
-        <tr><td>Fiabilité de chaque donnée</td><td class="c">—</td><td class="c">✓</td></tr>
-        <tr><td>Coûts et délais en fourchettes</td><td class="c">—</td><td class="c">✓</td></tr>
-        <tr><td>Contre-analyse, stress test</td><td class="c">—</td><td class="c">✓</td></tr>
-        <tr><td>Quelle étude lancer, sous budget</td><td class="c">—</td><td class="c">✓</td></tr>
-        <tr><td>Signaux d'opportunité</td><td class="c">—</td><td class="c">✓</td></tr>
+        <tr><th scope="row" style="text-transform:none;letter-spacing:0;font-size:15.5px;color:var(--text);background:transparent">Inventaire des friches</th><td class="c">Oui</td><td class="us">Importé et enrichi</td></tr>
+        <tr><th scope="row" style="text-transform:none;letter-spacing:0;font-size:15.5px;color:var(--text);background:transparent">Pertinence par usage</th><td class="c">Oui</td><td class="us">Explicable, pondérable</td></tr>
+        <tr><th scope="row" style="text-transform:none;letter-spacing:0;font-size:15.5px;color:var(--text);background:transparent">Classement de tout un territoire</th><td class="c">—</td><td class="us">Oui</td></tr>
+        <tr><th scope="row" style="text-transform:none;letter-spacing:0;font-size:15.5px;color:var(--text);background:transparent">Fiabilité de chaque donnée</th><td class="c">—</td><td class="us">Oui</td></tr>
+        <tr><th scope="row" style="text-transform:none;letter-spacing:0;font-size:15.5px;color:var(--text);background:transparent">Coûts et délais en fourchettes</th><td class="c">—</td><td class="us">Oui</td></tr>
+        <tr><th scope="row" style="text-transform:none;letter-spacing:0;font-size:15.5px;color:var(--text);background:transparent">Contre-analyse, stress test</th><td class="c">—</td><td class="us">Oui</td></tr>
+        <tr><th scope="row" style="text-transform:none;letter-spacing:0;font-size:15.5px;color:var(--text);background:transparent">Quelle étude lancer, sous budget</th><td class="c">—</td><td class="us">Oui</td></tr>
+        <tr><th scope="row" style="text-transform:none;letter-spacing:0;font-size:15.5px;color:var(--text);background:transparent">Signaux d'opportunité</th><td class="c">—</td><td class="us">Oui</td></tr>
       </tbody>
     </table>
     </div>
   </div>
 </section>
 
-<section id="faq">
-  <div class="wrap" style="max-width:860px">
-    <div class="kicker">Questions fréquentes</div>
-    <h2>Friches, ZAN et données : l'essentiel</h2>
-    <details class="faq"><summary>Qu'est-ce qu'une friche industrielle ?</summary><p>Un site anciennement occupé par une activité industrielle, aujourd'hui vacant ou sous-utilisé, dont la réutilisation demande des travaux : démolition, dépollution, viabilisation. La loi Climat et Résilience en donne une définition à l'article L. 111-26 du code de l'urbanisme.</p></details>
-    <details class="faq"><summary>Quel rapport entre les friches et le ZAN ?</summary><p>L'objectif de zéro artificialisation nette (loi Climat et Résilience de 2021) impose de réduire la consommation d'espaces naturels, agricoles et forestiers. Reconstruire sur une friche ne consomme pas de nouvel espace : les friches deviennent un gisement foncier prioritaire.</p></details>
-    <details class="faq"><summary>Que sont BASIAS, CASIAS, BASOL et les SIS ?</summary><p>BASIAS, devenue CASIAS, recense les anciens sites industriels et activités de service susceptibles d'avoir pollué les sols. BASOL recense les sites pollués appelant une action des pouvoirs publics. Les secteurs d'information sur les sols (SIS) imposent des études avant construction. Ces bases sont consultables sur Géorisques ; FricheScore les interroge pour chaque friche.</p></details>
-    <details class="faq"><summary>FricheScore remplace-t-il Cartofriches ?</summary><p>Non. Cartofriches, l'inventaire national du Cerema, est l'une des sources de FricheScore. FricheScore ajoute la couche de décision : classement de tout un territoire, fiabilité de chaque donnée, coûts et délais, contre-analyse et choix des études à lancer.</p></details>
-    <details class="faq"><summary>Le score est-il fiable si des données manquent ?</summary><p>Chaque donnée porte sa source, sa date et un niveau de confiance. Le score est pénalisé quand les données sont fragiles, et l'outil refuse de noter une friche sans localisation, surface ni information sur la pollution ou l'activité passée.</p></details>
-    <details class="faq"><summary>Mes données restent-elles privées ?</summary><p>Oui. La base commune (données publiques) est partagée ; vos friches importées, saisies terrain, portfolio, documents et paramètres sont réservés à votre organisme. Les documents ne sont analysés par l'IA qu'avec votre accord explicite, à chaque envoi.</p></details>
+<section id="guides" aria-labelledby="h-guides" style="padding-top:40px">
+  <div class="wrap">
+    <div class="kicker reveal">Guides</div>
+    <h2 id="h-guides" class="h2 reveal">Comprendre friches, pollution et ZAN.</h2>
+    <div class="cards3" style="margin-top:30px">
+      <a class="tile reveal" href="/guides/basias-basol-casias-sis"><h3>BASIAS, CASIAS, BASOL, SIS</h3><p>Ce que les bases de pollution prouvent — ou non — sur une friche.</p></a>
+      <a class="tile reveal d1" href="/guides/loi-zan-friches"><h3>Loi ZAN et friches</h3><p>Objectifs, échéances 2027-2028 et état des débats.</p></a>
+      <a class="tile reveal d2" href="/guides/fonds-friches-fonds-vert"><h3>Fonds vert et fonds friches</h3><p>Financer la reconversion : qui, quoi, quand.</p></a>
+    </div>
+    <p style="margin-top:20px"><a href="/guides">Tous les guides →</a></p>
   </div>
 </section>
 
-<section class="alt" id="guides">
-  <div class="wrap">
-    <div class="kicker">Guides</div>
-    <h2>Comprendre les friches, la pollution des sols et le ZAN</h2>
-    <div class="grid g3" style="margin-top:24px">
-      <a class="card" href="/guides/basias-basol-casias-sis" style="text-decoration:none;color:inherit"><h3>BASIAS, CASIAS, BASOL, SIS</h3><p>Ce que les bases de pollution prouvent — ou non — sur une friche.</p></a>
-      <a class="card" href="/guides/loi-zan-friches" style="text-decoration:none;color:inherit"><h3>Loi ZAN et friches</h3><p>Objectifs, échéances 2027-2028 et état des débats.</p></a>
-      <a class="card" href="/guides/fonds-friches-fonds-vert" style="text-decoration:none;color:inherit"><h3>Fonds vert et fonds friches</h3><p>Financer la reconversion : qui, quoi, quand.</p></a>
-    </div>
-    <p style="margin-top:16px"><a href="/guides">Tous les guides →</a></p>
+<section id="faq" aria-labelledby="h-faq" style="padding-top:40px">
+  <div class="wrap faq">
+    <div class="kicker reveal">Questions fréquentes</div>
+    <h2 id="h-faq" class="h2 reveal">L'essentiel, sans jargon.</h2>
+    <details><summary>Qu'est-ce qu'une friche industrielle ?</summary><p>Un site anciennement occupé par une activité industrielle, aujourd'hui vacant ou sous-utilisé, dont la réutilisation demande des travaux : démolition, dépollution, viabilisation. La loi Climat et Résilience en donne une définition à l'article L. 111-26 du code de l'urbanisme.</p></details>
+    <details><summary>Quel rapport entre les friches et le ZAN ?</summary><p>L'objectif de zéro artificialisation nette (loi Climat et Résilience de 2021) impose de réduire la consommation d'espaces naturels, agricoles et forestiers. Reconstruire sur une friche ne consomme pas de nouvel espace : les friches deviennent un gisement foncier prioritaire.</p></details>
+    <details><summary>Que sont BASIAS, CASIAS, BASOL et les SIS ?</summary><p>BASIAS, devenue CASIAS, recense les anciens sites industriels et activités de service susceptibles d'avoir pollué les sols. BASOL recense les sites pollués appelant une action des pouvoirs publics. Les secteurs d'information sur les sols (SIS) imposent des études avant construction. Ces bases sont consultables sur Géorisques ; FricheScore les interroge pour chaque friche.</p></details>
+    <details><summary>FricheScore remplace-t-il Cartofriches ?</summary><p>Non. Cartofriches, l'inventaire national du Cerema, est l'une des sources de FricheScore. FricheScore ajoute la couche de décision : classement de tout un territoire, fiabilité de chaque donnée, coûts et délais, contre-analyse et choix des études à lancer.</p></details>
+    <details><summary>Le score est-il fiable si des données manquent ?</summary><p>Chaque donnée porte sa source, sa date et un niveau de confiance. Le score est pénalisé quand les données sont fragiles, et l'outil refuse de noter une friche sans localisation, surface ni information sur la pollution ou l'activité passée.</p></details>
+    <details><summary>Mes données restent-elles privées ?</summary><p>Oui. La base commune (données publiques) est partagée ; vos friches importées, saisies terrain, portfolio, documents et paramètres sont réservés à votre organisme. Les documents ne sont analysés par l'IA qu'avec votre accord explicite, à chaque envoi.</p></details>
   </div>
 </section>
 
-<section class="contact" id="demo">
-  <div class="wrap">
-    <div class="split" style="align-items:start">
-      <div>
-        <h2>Voyez FricheScore sur votre territoire</h2>
-        <p class="sub">Indiquez votre département ou votre EPCI : nous vous présentons le classement de vos friches en 30 minutes, avec vos propres données si vous le souhaitez.</p>
-        <ul class="check" style="color:#c9d3d9"><li style="color:#c9d3d9">Démonstration sur votre territoire</li><li style="color:#c9d3d9">Import de votre inventaire de friches</li><li style="color:#c9d3d9">Sans engagement</li></ul>
-      </div>
-      <form class="demo" id="demo-form" novalidate>
-        <div><label for="d-nom">Nom</label><input id="d-nom" name="nom" autocomplete="name" required></div>
-        <div><label for="d-email">Adresse professionnelle</label><input id="d-email" name="email" type="email" autocomplete="email" required></div>
-        <div><label for="d-org">Organisme</label><input id="d-org" name="organisme" autocomplete="organization" required></div>
-        <div><label for="d-role">Vous êtes</label><select id="d-role" name="profil"><option>Établissement public foncier</option><option>Aménageur</option><option>Collectivité / EPCI</option><option>Promoteur / développeur</option><option>Énergéticien</option><option>Bureau d'études</option><option>Autre</option></select></div>
-        <div class="full"><label for="d-terr">Territoire (département, EPCI, communes)</label><input id="d-terr" name="territoire"></div>
-        <div class="full"><label for="d-msg">Votre besoin</label><textarea id="d-msg" name="message" rows="3"></textarea></div>
-        <input class="hp" name="site_web" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <div class="full"><label style="display:flex;gap:8px;align-items:flex-start;color:var(--ink2)"><input type="checkbox" id="d-ok" style="width:auto;margin-top:4px" required> J'accepte que ces informations soient utilisées pour me recontacter au sujet de FricheScore. Elles ne sont ni cédées ni utilisées à d'autres fins.</label></div>
-        <div class="full"><button class="btn" type="submit">Demander une démonstration</button> <span id="demo-out" role="status"></span></div>
-      </form>
+<section class="cta" id="demo" aria-labelledby="h-demo">
+  <div class="wrap cta-grid">
+    <div>
+      <div class="kicker reveal">Démonstration</div>
+      <h2 id="h-demo" class="h2 reveal">Voyez vos friches classées <span class="grad">en 30 minutes.</span></h2>
+      <p class="sub reveal" style="margin-bottom:0">Indiquez votre département ou votre EPCI : nous vous présentons le classement de vos friches, avec vos propres données si vous le souhaitez.</p>
+      <ul class="check reveal"><li>Démonstration sur votre territoire</li><li>Import de votre inventaire de friches</li><li>Sans engagement</li></ul>
     </div>
+    <form class="demo-f reveal" id="demo-form" novalidate>
+      <div><label for="d-nom">Nom</label><input id="d-nom" name="nom" autocomplete="name" required></div>
+      <div><label for="d-email">Adresse professionnelle</label><input id="d-email" name="email" type="email" autocomplete="email" required></div>
+      <div><label for="d-org">Organisme</label><input id="d-org" name="organisme" autocomplete="organization" required></div>
+      <div><label for="d-role">Vous êtes</label><select id="d-role" name="profil"><option>Établissement public foncier</option><option>Aménageur</option><option>Collectivité / EPCI</option><option>Promoteur / développeur</option><option>Énergéticien</option><option>Bureau d'études</option><option>Autre</option></select></div>
+      <div class="full"><label for="d-terr">Territoire (département, EPCI, communes)</label><input id="d-terr" name="territoire"></div>
+      <div class="full"><label for="d-msg">Votre besoin</label><textarea id="d-msg" name="message" rows="3"></textarea></div>
+      <input class="hp" name="site_web" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="full"><label style="display:flex;gap:10px;align-items:flex-start;font-weight:400;color:var(--ink2);font-size:14px"><input type="checkbox" id="d-ok" style="width:18px;min-height:0;margin-top:3px;flex:none" required> J'accepte que ces informations soient utilisées pour me recontacter au sujet de FricheScore. Elles ne sont ni cédées ni utilisées à d'autres fins.</label></div>
+      <div class="full" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><button class="btn primary" type="submit">Demander ma démonstration</button><span id="demo-out" role="status"></span></div>
+    </form>
   </div>
 </section>
 </main>
 
 <footer><div class="wrap">
-  <div><strong style="color:#fff">FricheScore</strong> — priorisation des friches industrielles et urbaines.</div>
+  <div><strong style="color:var(--text)">FricheScore</strong> — priorisation des friches industrielles et urbaines.</div>
   <div><a href="/guides">Guides</a> · <a href="/mentions-legales">Mentions légales et données personnelles</a> · <a href="/app">Se connecter</a></div>
 </div></footer>
 
 <script>
-document.getElementById("demo-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const f = e.target, out = document.getElementById("demo-out");
-  if (!document.getElementById("d-ok").checked) { out.textContent = "Merci de cocher la case d'accord."; return; }
-  const data = Object.fromEntries(new FormData(f).entries());
-  out.textContent = "Envoi…";
-  try {
-    const r = await fetch("/api/contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.detail || "envoi impossible");
-    f.reset(); out.textContent = "Merci, votre demande est enregistrée : nous vous recontactons rapidement.";
-  } catch (err) { out.textContent = "Erreur : " + err.message; }
-});
+(() => {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // en-tête : fond au défilement
+  const top = document.getElementById("top");
+  const onScroll = () => top.classList.toggle("scrolled", scrollY > 24);
+  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+
+  // apparitions et compteurs
+  const fmt = (n) => n.toLocaleString("fr-FR");
+  const count = (el) => {
+    const end = +el.dataset.count, pre = el.dataset.prefix || "";
+    if (reduce || end === 0) { el.textContent = pre + fmt(end); return; }
+    const t0 = performance.now(), d = 1600, from = end > 1900 && end < 2100 ? 2021 : 0;
+    const step = (t) => { const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 4); el.textContent = pre + fmt(Math.round(from + (end - from) * e)); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  };
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add("in");
+    e.target.querySelectorAll("[data-count]").forEach(count);
+    io.unobserve(e.target);
+  }), { threshold: 0.18, rootMargin: "0px 0px -40px 0px" });
+  document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+
+  // halo qui suit la souris sur les tuiles
+  document.querySelectorAll(".tile").forEach((t) => t.addEventListener("pointermove", (e) => {
+    const r = t.getBoundingClientRect(); t.style.setProperty("--mx", `${e.clientX - r.left}px`); t.style.setProperty("--my", `${e.clientY - r.top}px`);
+  }));
+
+  // cadre produit : se redresse au défilement
+  const frame = document.getElementById("frame");
+  const tilt = () => { const r = frame.getBoundingClientRect(), vh = innerHeight; const p = Math.min(1, Math.max(0, (r.top - vh * 0.15) / (vh * 0.7))); frame.style.setProperty("--tilt", p.toFixed(3)); };
+  if (!reduce) { addEventListener("scroll", tilt, { passive: true }); tilt(); }
+  // onglets des captures (flèches clavier comprises)
+  const tabs = [...document.querySelectorAll("[data-shot]")], imgs = [...document.querySelectorAll("#shots img")];
+  const select = (i) => { tabs.forEach((b, j) => { b.setAttribute("aria-selected", j === i); b.tabIndex = j === i ? 0 : -1; }); imgs.forEach((im, j) => im.classList.toggle("cur", j === i)); };
+  tabs.forEach((b, i) => { b.onclick = () => select(i); b.onkeydown = (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = (i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length; select(n); tabs[n].focus(); } }; });
+  select(0);
+
+  // ---------------- démonstration de contre-analyse (8 sites fictifs)
+  const SITES = [
+    { n: "Ancienne filature du Canal", c: "logement · 2,1 ha", pot: 92, cost: 78, pol: 0.25, reg: 85, rs: 0.6, mkt: 88, ms: 1.0 },
+    { n: "Site industriel des Forges", c: "activité · 12,5 ha", pot: 96, cost: 74, pol: 0.55, reg: 82, rs: 0.3, mkt: 70, ms: 0.5 },
+    { n: "Îlot de la Gare", c: "logement · 0,8 ha", pot: 88, cost: 82, pol: 0.15, reg: 76, rs: 1.0, mkt: 92, ms: 1.2 },
+    { n: "Ancien dépôt pétrolier", c: "logement · 3,4 ha", pot: 90, cost: 70, pol: 1.0, reg: 80, rs: 0.5, mkt: 90, ms: 1.0 },
+    { n: "Terrain portuaire du Viaduc", c: "photovoltaïque · 6 ha", pot: 84, cost: 76, pol: 0.4, reg: 70, rs: 0.4, mkt: 78, ms: 0.2 },
+    { n: "Hôpital des Tanneurs", c: "équipement · 1,6 ha", pot: 80, cost: 78, pol: 0.2, reg: 74, rs: 0.8, mkt: 72, ms: 0.6 },
+    { n: "Zone commerciale nord", c: "activité · 4,2 ha", pot: 78, cost: 84, pol: 0.1, reg: 72, rs: 0.5, mkt: 74, ms: 0.9 },
+    { n: "Ancienne caserne", c: "logement · 2,8 ha", pot: 82, cost: 66, pol: 0.6, reg: 62, rs: 1.2, mkt: 86, ms: 1.1 },
+  ];
+  const ROW = 74, TOP = 3;
+  const list = document.getElementById("rank");
+  list.style.height = SITES.length * ROW + "px";
+  const cut = document.createElement("div"); cut.className = "cutline"; cut.innerHTML = "<span>top 3 retenu</span>"; cut.style.transform = `translateY(${TOP * ROW - 5}px)`; list.appendChild(cut);
+  const score = (s, h) => {
+    const cost = Math.max(0, s.cost - s.pol * (h.pol - 1) * 38);
+    const reg = Math.max(0, s.reg - s.rs * h.del * 1.25);
+    const mkt = Math.max(0, Math.min(100, s.mkt + s.ms * h.mkt * 1.3));
+    return 0.3 * s.pot + 0.25 * cost + 0.2 * reg + 0.25 * mkt;
+  };
+  const base = SITES.map((s) => score(s, { pol: 1, del: 0, mkt: 0 }));
+  const baseRank = base.map((v, i) => i).sort((a, b) => base[b] - base[a]);
+  const baseTop = new Set(baseRank.slice(0, TOP));
+  const els = SITES.map((s) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="pos"></span><span class="nm">${s.n}<small>${s.c}</small></span><span class="bar"><i></i></span><span class="sc"></span><span class="st"></span>`;
+    list.appendChild(li); return li;
+  });
+  const h = { pol: 1, del: 0, mkt: 0 };
+  const out = { pol: document.getElementById("o-pol"), del: document.getElementById("o-del"), mkt: document.getElementById("o-mkt") };
+  const inputs = { pol: document.getElementById("r-pol"), del: document.getElementById("r-del"), mkt: document.getElementById("r-mkt") };
+  const fill = (el) => el.style.setProperty("--p", ((el.value - el.min) / (el.max - el.min) * 100) + "%");
+  function update() {
+    const sc = SITES.map((s) => score(s, h));
+    const order = sc.map((v, i) => i).sort((a, b) => sc[b] - sc[a]);
+    const rankOf = {}; order.forEach((i, r) => (rankOf[i] = r));
+    let lost = [], kept = 0;
+    els.forEach((li, i) => {
+      const r = rankOf[i], d = sc[i] - base[i], br = baseRank.indexOf(i);
+      li.style.transform = `translateY(${r * ROW}px)`;
+      li.classList.toggle("top", r < TOP);
+      li.querySelector(".pos").textContent = r + 1;
+      li.querySelector(".sc").textContent = Math.round(sc[i]);
+      li.querySelector(".bar i").style.width = Math.max(4, Math.min(100, (sc[i] - 40) / 55 * 100)) + "%";
+      const st = li.querySelector(".st");
+      let cls = "stable", lbl = "stable";
+      if (d <= -10) { cls = "chute"; lbl = "s'effondre"; } else if (r < br) { cls = "monte"; lbl = `+${br - r} place${br - r > 1 ? "s" : ""}`; } else if (r > br || d <= -4) { cls = "fragile"; lbl = r > br ? `−${r - br} place${r - br > 1 ? "s" : ""}` : "fragile"; }
+      st.className = "st " + cls; st.textContent = lbl;
+      if (baseTop.has(i)) { if (r < TOP) kept++; else lost.push(SITES[i].n); }
+    });
+    const neutral = h.pol === 1 && h.del === 0 && h.mkt === 0;
+    document.getElementById("verdict").innerHTML = neutral
+      ? "Bougez un curseur : la short-list se recalcule en direct."
+      : lost.length ? `<b>${kept} site${kept > 1 ? "s" : ""} sur 3</b> reste${kept > 1 ? "nt" : ""} dans le top. Sort du top : <b>${lost.join(", ")}</b> — un site à faire étudier avant de s'engager.` : "<b>Le top 3 tient</b> : ces sites restent prioritaires même dans ce scénario.";
+    out.pol.textContent = "× " + h.pol.toFixed(1).replace(".", ",");
+    out.del.textContent = "+ " + h.del + " mois";
+    out.mkt.textContent = (h.mkt > 0 ? "+" : "") + h.mkt + " %";
+    Object.values(inputs).forEach(fill);
+  }
+  Object.entries(inputs).forEach(([k, el]) => el.addEventListener("input", () => { h[k] = +el.value; document.querySelectorAll("[data-preset]").forEach((b) => b.setAttribute("aria-pressed", "false")); update(); }));
+  document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => {
+    const [p, d, m] = b.dataset.preset.split(",").map(Number);
+    Object.assign(h, { pol: p || 1, del: d, mkt: m }); inputs.pol.value = h.pol; inputs.del.value = h.del; inputs.mkt.value = h.mkt;
+    document.querySelectorAll("[data-preset]").forEach((x) => x.setAttribute("aria-pressed", x === b)); update();
+  }));
+  update();
+
+  // formulaire de démonstration
+  document.getElementById("demo-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target, o = document.getElementById("demo-out");
+    if (!document.getElementById("d-ok").checked) { o.textContent = "Merci de cocher la case d'accord."; return; }
+    const data = Object.fromEntries(new FormData(f).entries());
+    o.textContent = "Envoi…";
+    try {
+      const r = await fetch("/api/contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.detail || "envoi impossible");
+      f.reset(); o.textContent = "Merci, votre demande est enregistrée : nous vous recontactons rapidement.";
+    } catch (err) { o.textContent = "Erreur : " + err.message; }
+  });
+})();
 </script>
+<script type="module" src="/site/hero3d.js"></script>
 </body>
 </html>
