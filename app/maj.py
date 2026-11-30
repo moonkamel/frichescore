@@ -387,6 +387,11 @@ def demarrer_planificateur(intervalle: float = 30.0) -> bool:
         while True:
             try:
                 now = maintenant()
+                # sauvegarde quotidienne de la base (à partir de 2 h), indépendante de la mise à jour
+                from . import sauvegarde
+                if sauvegarde.garder() and now.hour >= 2 and db.setting_get("sauvegarde_derniere") != now.date().isoformat():
+                    db.setting_set("sauvegarde_derniere", now.date().isoformat())
+                    sauvegarde.sauvegarder()
                 if doit_lancer(reglages(), now, db.setting_get("maj_derniere_auto")) and not running(LIBELLE):
                     db.setting_set("maj_derniere_auto", now.date().isoformat())
                     lancer("nuit")

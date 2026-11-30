@@ -15,7 +15,7 @@ from . import db, tenant
 COOKIE = "fs_session"
 SESSION_HEURES = int(os.environ.get("FRICHESCORE_SESSION_HEURES", "12"))
 OUVERT = {("POST", "/api/auth/connexion"), ("GET", "/api/auth/moi"), ("POST", "/api/auth/deconnexion"),
-          ("POST", "/api/contact")}
+          ("POST", "/api/contact"), ("GET", "/api/sante")}
 
 # Rôle minimal par route (méthode, motif). Tout le reste : lecteur.
 _R = [
@@ -90,11 +90,13 @@ def connexion(r: LoginReq, request: Request, response: Response):
         raise HTTPException(400, "connexion inutile en mode local")
     ip = request.client.host if request.client else "?"
     cle = f"{r.email.strip().lower()}|{ip}"
-    if _bloque(cle):
+    cle_compte = f"compte|{r.email.strip().lower()}"  # limite par compte : l'adresse IP peut être falsifiée derrière un proxy
+    if _bloque(cle) or len([x for x in _ECHECS.get(cle_compte, []) if time.time() - x < FENETRE_S]) >= MAX_ECHECS * 4:
         raise HTTPException(429, "trop de tentatives : réessayez dans 15 minutes")
     u = db.user_by_email(r.email)
     if not u or not u["actif"] or not tenant.check_password(r.mot_de_passe, u["mdp"]):
         _echec(cle)
+        _echec(cle_compte)
         raise HTTPException(401, "adresse ou mot de passe incorrect")
     if u.get("organisme_id"):
         o = db.org_get(u["organisme_id"])

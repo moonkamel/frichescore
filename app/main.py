@@ -59,6 +59,37 @@ async def _contexte(request: Request, call_next):
         tenant.reset_context(t)
 
 
+# déclaré après _contexte : enveloppe extérieure, donc en-têtes de sécurité aussi sur les réponses 401/403
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+       "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
+MAX_BODY = 64 * 1024 * 1024
+
+
+@app.middleware("http")
+async def _securite(request: Request, call_next):
+    """En-têtes de sécurité, taille maximale des requêtes, refus des requêtes d'écriture venues d'un autre site."""
+    import os as _os
+    cl = request.headers.get("content-length")
+    if cl and cl.isdigit() and int(cl) > MAX_BODY:
+        return JSONResponse(status_code=413, content={"detail": "requête trop volumineuse"})
+    if tenant.auth_enabled() and request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        origin = request.headers.get("origin")
+        if origin and origin.split("://", 1)[-1] != request.headers.get("host", ""):
+            return JSONResponse(status_code=403, content={"detail": "origine de la requête refusée"})
+    resp = await call_next(request)
+    h = resp.headers
+    h.setdefault("X-Content-Type-Options", "nosniff")
+    h.setdefault("X-Frame-Options", "DENY")
+    h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+    h.setdefault("Content-Security-Policy", CSP)
+    if tenant.auth_enabled() and _os.environ.get("FRICHESCORE_COOKIE_SECURE", "1") == "1":
+        h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    if request.url.path.startswith("/api/") and "cache-control" not in h:
+        h["Cache-Control"] = "no-store"
+    return resp
+
+
 class Perimeter(BaseModel):
     type: str = "tout"  # tout | departement | epci | communes | ids
     values: list[str] = Field(default_factory=list)
@@ -622,6 +653,14 @@ def contact(r: ContactReq, request: Request):
     return {"ok": True}
 
 
+@app.get("/api/sante")
+def sante():
+    """Surveillance : base joignable, version, mode. Ouvert, sans donnée sensible."""
+    with db.conn() as c:
+        c.execute("SELECT 1").fetchone()
+    return {"ok": True, "version": app.version, "mode": "en_ligne" if tenant.auth_enabled() else "local"}
+
+
 @app.get("/api/demandes")
 def demandes():
     return {"demandes": db.demande_list()}
@@ -703,6 +742,14 @@ async def _interdit(request, exc):
 
 @app.exception_handler(Exception)
 async def _err(request, exc):
+    import logging
+    import os as _os
+    import uuid as _uuid
+    ref = _uuid.uuid4().hex[:8]
+    logging.getLogger("frichescore").exception("erreur %s sur %s %s", ref, request.method, request.url.path)
+    if tenant.auth_enabled() and _os.environ.get("FRICHESCORE_DEBUG") != "1":
+        # en ligne : pas de détail technique exposé ; la référence permet de retrouver l'erreur dans les journaux
+        return JSONResponse(status_code=500, content={"detail": f"erreur interne (référence {ref})"})
     return JSONResponse(status_code=500, content={"detail": f"{type(exc).__name__}: {exc}"})
 
 
