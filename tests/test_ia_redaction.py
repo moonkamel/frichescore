@@ -64,7 +64,7 @@ def test_dossier_ne_contient_que_les_donnees_du_site(c):
     d = service.site_detail(sid, None, True, "logement")
     dos = RD.dossier_site(d, "logement")
     assert set(dos) >= {"site", "frichescore", "dimensions", "remise_en_etat", "friction", "etudes_recommandees"}
-    assert dos["frichescore"]["global"] == d["globals"]["logement"]["global"]
+    assert dos["frichescore"]["global"] == round(d["globals"]["logement"]["global"])
 
 
 def test_conclusion_jumeau(c):

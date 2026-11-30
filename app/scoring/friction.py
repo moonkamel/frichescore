@@ -136,15 +136,16 @@ def compute_friction(t: Tracker, usage: str, hyp: dict | None = None) -> dict:
         t.add(i["label"], -i["points"], i["key"])
 
     top = sorted(items, key=lambda x: -x["points"])[:2]
-    if pts >= 50:
+    # échelle de 0 (aucune contrainte) à 100 (maximale) : un seul point d'attention reste une friction faible
+    if pts >= 60:
         lvl = "forte"
-    elif pts >= 25:
+    elif pts >= 35:
         lvl = "notable"
-    elif pts >= 10:
+    elif pts >= 15:
         lvl = "modérée"
     else:
         lvl = "faible"
-    phrase = f"Friction {lvl}" + (" : " + " ; ".join(i["label"].lower() for i in top) + "." if top else " : aucune contrainte identifiée.")
+    phrase = f"Friction {lvl} ({pts:.0f}/100)" + (" : " + " ; ".join(i["label"].lower() for i in top) + "." if top else " : aucune contrainte identifiée.")
     return {
         "friction": round(pts, 1),
         "niveau": lvl,
