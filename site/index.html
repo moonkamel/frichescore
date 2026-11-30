@@ -181,6 +181,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .st.stable{background:rgba(63,224,168,.12);color:var(--accent)}.st.fragile{background:rgba(242,177,52,.14);color:var(--amber)}.st.chute{background:rgba(255,138,115,.14);color:var(--red)}
 .st.monte{background:rgba(125,243,201,.12);color:#9ff5d6}
 .cutline{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(63,224,168,.5);transition:transform .7s var(--ease)}
+.rank li.cutline{display:block;height:0;padding:0;border:0;border-top:1px dashed rgba(63,224,168,.5);border-radius:0;background:none}
 .cutline span{position:absolute;right:0;top:-11px;background:var(--bg);color:var(--accent);font-size:12px;padding:0 8px;font-weight:600}
 .demo-note{color:var(--muted);font-size:13px;margin-top:12px}
 /* bento */
@@ -428,12 +429,14 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
       <button role="tab" aria-selected="true" aria-controls="shots" data-shot="0">Classement</button>
       <button role="tab" aria-selected="false" aria-controls="shots" data-shot="1">Fiche d'une friche</button>
       <button role="tab" aria-selected="false" aria-controls="shots" data-shot="2">Études prioritaires</button>
+      <button role="tab" aria-selected="false" aria-controls="shots" data-shot="3">Vue 3D</button>
     </div>
     <div class="showcase"><div class="frame" id="frame"><div class="bar3" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="shots" id="shots" role="tabpanel">
         <img class="cur" src="/site/assets/ecran-classement.webp" width="1980" height="1200" loading="lazy" alt="Classement des friches : score sur 100, cinq dimensions, facteurs déterminants, coûts et délais">
-        <img src="/site/assets/ecran-fiche.webp" width="1380" height="1200" loading="lazy" alt="Fiche d'une friche : score par usage, facteurs déterminants et cinq dimensions détaillées">
-        <img src="/site/assets/ecran-etudes.webp" width="1464" height="1250" loading="lazy" alt="Études prioritaires : programme conseillé sous budget et probabilité de faire basculer la sélection">
+        <img src="/site/assets/ecran-fiche.webp" width="1265" height="1200" loading="lazy" alt="Fiche d'une friche : score par usage, facteurs déterminants et cinq dimensions détaillées">
+        <img src="/site/assets/ecran-etudes.webp" width="1496" height="1250" loading="lazy" alt="Études prioritaires : programme conseillé sous budget et probabilité de faire basculer la sélection">
+        <img src="/site/assets/ecran-vue3d.webp" width="1980" height="1200" loading="lazy" alt="Vue 3D du périmètre : chaque friche est une colonne dont la hauteur est le score, avec le top 10 à côté">
       </div></div></div>
   </div>
 </section>
@@ -607,7 +610,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   const ROW = 74, TOP = 3;
   const list = document.getElementById("rank");
   list.style.height = SITES.length * ROW + "px";
-  const cut = document.createElement("div"); cut.className = "cutline"; cut.innerHTML = "<span>top 3 retenu</span>"; cut.style.transform = `translateY(${TOP * ROW - 5}px)`; list.appendChild(cut);
+  const cut = document.createElement("li"); cut.className = "cutline"; cut.setAttribute("aria-hidden", "true"); cut.innerHTML = "<span>top 3 retenu</span>"; cut.style.transform = `translateY(${TOP * ROW - 5}px)`; list.appendChild(cut);
   const score = (s, h) => {
     const cost = Math.max(0, s.cost - s.pol * (h.pol - 1) * 38);
     const reg = Math.max(0, s.reg - s.rs * h.del * 1.25);

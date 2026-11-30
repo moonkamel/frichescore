@@ -114,6 +114,100 @@ function globalScore(u) {
   eff.sort((a, b) => Math.abs(b.effet) - Math.abs(a.effet));
   return { global: r1(Math.max(0, g)), brut: r1(raw), confiance: conf, penalite: pen, bloque: blocked, drivers: eff.slice(0, 3) };
 }
+/* ------------------------------------------------- navigation, vues, aide */
+const TAB_GROUP_START = { portfolio: "Suivre", donnees: "Configurer" };
+const TAB_HELP = {
+  classement: "Classement des friches du périmètre selon votre pondération",
+  vue3d: "Le périmètre en 3D : hauteur = score, emprise = surface",
+  contre: "Stress tests, Monte-Carlo, questions en français et études à lancer en premier",
+  couts: "Carte des territoires : pièges (surcoût élevé) et pépites",
+  zan: "Échéances ZAN et fenêtres de financement croisées avec la maturité des sites",
+  jumeau: "Comparer deux friches, ou une friche et un site en extension",
+  portfolio: "Pipeline d'études des sites suivis",
+  signaux: "Événements qui changent la donne : procédures collectives, cessations ICPE, PLU",
+  donnees: "Sources, imports CSV, connecteurs et mises à jour",
+  parametres: "Coûts unitaires, pénalités, profils de pondération",
+  comptes: "Utilisateurs et rôles",
+};
+// onglets où le panneau périmètre / usage / pondération n'a aucun effet : il est masqué
+const NO_SIDE = new Set(["donnees", "parametres", "signaux", "comptes"]);
+const VIEW_KEYS = ["perimeter", "usage", "profile", "weights", "d5", "filters"];
+
+function currentView() { const v = {}; VIEW_KEYS.forEach((k) => (v[k] = S[k])); return v; }
+function saveView() { try { localStorage.setItem("fs-vue", JSON.stringify(currentView())); } catch (e) { /* noop */ } }
+function applyView(v) {
+  if (!v || typeof v !== "object") return false;
+  VIEW_KEYS.forEach((k) => { if (v[k] !== undefined && v[k] !== null || k === "usage") S[k] = k === "filters" ? { ...S.filters, ...(v[k] || {}) } : (v[k] ?? S[k]); });
+  if (!S.perimeter || !S.perimeter.type) S.perimeter = { type: "tout", values: [] };
+  if (!S.weights) S.weights = { ...S.meta.profiles.equilibre.weights };
+  return true;
+}
+function restoreView() {
+  const q = new URLSearchParams(location.search).get("vue");
+  if (q) {
+    try { if (applyView(JSON.parse(decodeURIComponent(escape(atob(q)))))) toast("Vue partagée appliquée : périmètre, usage, pondération et filtres."); }
+    catch (e) { toast("Lien de vue illisible : vue par défaut."); }
+    history.replaceState(null, "", location.pathname + location.hash);
+    return;
+  }
+  try { applyView(JSON.parse(localStorage.getItem("fs-vue") || "null")); } catch (e) { /* noop */ }
+}
+async function shareView() {
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify(currentView()))));
+  const url = `${location.origin}${location.pathname}?vue=${code}#${S.tab}`;
+  try { await navigator.clipboard.writeText(url); toast("Lien copié : votre collègue retrouvera ce périmètre, cet usage, cette pondération et ces filtres."); }
+  catch (e) { prompt("Copiez ce lien :", url); }
+}
+function showHelp() {
+  const dlg = document.createElement("div");
+  dlg.className = "help-dlg"; dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-label", "Aide");
+  const G = [
+    ["FricheScore", "Note sur 100 = moyenne pondérée des cinq dimensions, moins une pénalité de 0 à 20 points si les données sont fragiles. Un critère rédhibitoire plafonne le score."],
+    ["Les cinq dimensions", "Potentiel d'usage · Coût de remise en état · Friction réglementaire (plus elle est haute, plus elle pénalise) · Attractivité économique · Impact et financements."],
+    ["Confiance", "Fiabilité des données utilisées (niveau de la source × fraîcheur). Élevée ≥ 0,8 ; moyenne ≥ 0,6."],
+    ["Meilleur usage", "Pour chaque friche, l'usage qui obtient le meilleur score avec votre pondération."],
+    ["Contre-analyse", "Rejoue le classement sous hypothèses défavorables : la short-list tient-elle ?"],
+    ["Pièges et pépites", "Piège : surcoût élevé de remise en état. Pépite : coût faible, peu de friction, données fiables."],
+    ["Horloge ZAN", "Date à laquelle chaque dossier peut être prêt, comparée aux échéances ZAN et aux appels à projets."],
+    ["Jumeau", "Compare deux sites, ou une friche et un terrain en extension (consommation d'ENAF)."],
+  ];
+  const K = [["/", "Rechercher dans le classement"], ["j / k ou ↓ / ↑", "Ligne suivante / précédente"], ["Entrée", "Ouvrir la fiche"], ["Espace", "Cocher pour comparer"], ["Échap", "Fermer la fiche ou cette aide"], ["?", "Afficher cette aide"]];
+  dlg.innerHTML = `<div class="help-box"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Aide</h2><button class="btn sm sec" data-x aria-label="Fermer" style="flex:0">✕</button></div>
+    <div class="help-cols"><div><h3>Glossaire</h3><dl>${G.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join("")}</dl></div>
+    <div><h3>Raccourcis clavier</h3><table class="kbd-tbl">${K.map(([k, d]) => `<tr><td><kbd>${k}</kbd></td><td>${d}</td></tr>`).join("")}</table>
+    <h3 style="margin-top:16px">Votre vue</h3><p class="small">Périmètre, usage, pondération et filtres sont mémorisés sur ce navigateur. « Partager la vue » copie un lien qui les applique chez un collègue.</p>
+    <h3 style="margin-top:16px">Méthode</h3><p class="small">Chaque chiffre de la fiche cite sa source et sa date. Les paramètres de calcul sont modifiables (onglet Paramètres) et listés en annexe du rapport.</p></div></div></div>`;
+  const close = () => { dlg.remove(); document.removeEventListener("keydown", onk, true); };
+  const onk = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+  dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest("[data-x]")) close(); });
+  document.addEventListener("keydown", onk, true);
+  document.body.appendChild(dlg); dlg.querySelector("[data-x]").focus();
+}
+
+/* Accessibilité : un nom accessible pour chaque champ généré sans <label for> (texte du libellé voisin,
+   de la ligne ou de la cellule d'en-tête, sinon le placeholder ou l'attribut title). */
+function labelControls(root) {
+  const list = root.matches && root.matches("input,select,textarea") ? [root] : root.querySelectorAll("input,select,textarea");
+  list.forEach((el) => {
+    if (el.type === "hidden" || el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || el.closest("label")) return;
+    if (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)) return;
+    const clean = (t) => (t || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    let txt = "";
+    for (let p = el.previousElementSibling; p && !txt; p = p.previousElementSibling) {
+      if (p.matches("input,select,textarea,button")) break;
+      txt = clean(p.textContent);
+    }
+    const td = el.closest("td");
+    if (!txt && td) {  // tableau : intitulé de la ligne + en-tête de la colonne
+      const tr = td.parentElement, table = td.closest("table");
+      const th = table && table.tHead ? table.tHead.rows[0]?.cells[td.cellIndex] : null;
+      txt = clean([tr.cells[0] !== td ? tr.cells[0].textContent : "", th ? th.textContent : ""].filter(Boolean).join(" — "));
+    }
+    if (!txt) { const box = el.closest(".slider,.row,.kv,div"); const l = box && box.querySelector("label,span,b"); if (l && !l.contains(el)) txt = clean(l.textContent); }
+    txt = txt || el.placeholder || el.title || (el.dataset.w ? "Poids " + el.dataset.w : "") || el.name || el.id;
+    if (txt) el.setAttribute("aria-label", txt);
+  });
+}
 const lcFirst = (t) => t.charAt(0).toLowerCase() + t.slice(1);
 const catLabel = (k) => (S.meta.catalog[k] ? S.meta.catalog[k].label : k);
 
@@ -200,12 +294,18 @@ async function boot() {
   }
   S.meta = await api("/api/meta");
   S.weights = { ...S.meta.profiles.equilibre.weights };
-  $("#tabs").innerHTML = TABS.map(([k, l]) => `<button data-tab="${k}">${l}</button>`).join("");
+  $("#tabs").innerHTML = TABS.map(([k, l]) => `${TAB_GROUP_START[k] ? `<span class="tab-sep" aria-hidden="true" title="${TAB_GROUP_START[k]}"></span>` : ""}<button data-tab="${k}" title="${esc(TAB_HELP[k] || "")}">${l}</button>`).join("");
+  $("#btn-help").onclick = showHelp;
+  $("#btn-share").onclick = shareView;
   $("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setTab(b.dataset.tab); });
   $("#btn-csv").onclick = () => download("/api/export/csv", ctx(), "frichescore_classement.csv");
   $("#btn-report").onclick = () => download("/api/export/rapport", { ...ctx(), perimeter_label: perimeterLabel(), top_n: 10 }, "frichescore_rapport_precadrage.pdf");
   $("#drawer").addEventListener("click", (e) => { if (e.target.dataset.close !== undefined) closeDrawer(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+  restoreView();
+  labelControls(document.body);
+  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1) labelControls(n); })))
+    .observe(document.body, { childList: true, subtree: true });
   renderSide();
   // panneau latéral repliable (mémorisé sur ce navigateur)
   const lay = document.querySelector(".layout"), tg = document.createElement("button");
@@ -256,6 +356,7 @@ async function loadSites(silent) {
   if (!silent) $("#main").innerHTML = `<div class="loading">Calcul des scores du périmètre…</div>`;
   const r = await api("/api/scores", S.perimeter);
   S.sites = r.sites;
+  saveView();
   $("#demo-banner").hidden = !S.sites.some((s) => String(s.origine || "").startsWith("demo"));
   S.cache = {};
 }
@@ -263,9 +364,14 @@ function setTab(t) {
   if (!TABS.find((x) => x[0] === t)) t = "classement";
   S.tab = t; history.replaceState(null, "", "#" + t);
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  const on = document.querySelector("#tabs button.on"); if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (S.tab !== setTab._prev) window.scrollTo(0, 0);  // un nouvel onglet s'ouvre en haut de page
+  setTab._prev = S.tab;
   render();
 }
 function render() {
+  saveView();
+  document.querySelector(".layout").classList.toggle("side-na", NO_SIDE.has(S.tab));
   const m = $("#main"); m.classList.remove("anim"); void m.offsetWidth; m.classList.add("anim");
   const f = { classement: renderClassement, vue3d: renderVue3d, contre: renderContre, couts: renderCouts, zan: renderZan, jumeau: renderJumeau, portfolio: renderPortfolio, signaux: renderSignaux, comptes: renderComptes, donnees: renderDonnees, parametres: renderParametres }[S.tab];
   f();
@@ -492,7 +598,7 @@ function renderClassement() {
         <span class="tags"><span class="tag us">${esc(S.meta.usages[r.usage])}</span>${r.ur.elig.length ? `<span class="tag fin">${r.ur.elig.length} financement${r.ur.elig.length > 1 ? "s" : ""}</span>` : ""}${siteBadges(r.site)}</span></span>
       <span class="sc">${scoreRing(r.g.global, r.g.bloque)}<span class="conf ${cc}" title="Confiance ${fmt(r.g.confiance, 2)}${r.g.penalite >= 1 ? ` · brut ${fmt(r.g.brut)} − pénalité ${fmt(r.g.penalite)}` : ""}"><i></i>${cl}</span></span>
       <span>${dimsSpark(r.ur.dims)}</span>
-      <span class="drv1">${d ? `<em class="${d.effet >= 0 ? "pos" : "neg"}">${d.effet > 0 ? "+" : ""}${fmt(d.effet, 1)}</em><span>${esc(d.label)}</span>` : "—"}${r.g.drivers.length > 1 ? `<small class="more" title="${esc(r.g.drivers.slice(1).map((x) => `${x.effet > 0 ? "+" : ""}${fmt(x.effet, 1)} ${x.label}`).join(" · "))}">+${r.g.drivers.length - 1}</small>` : ""}</span>
+      <span class="drv1">${d ? `<em class="${d.effet >= 0 ? "pos" : "neg"}">${d.effet > 0 ? "+" : ""}${fmt(d.effet, 1)}</em><span title="${esc(d.label)}">${esc(d.label)}</span>` : "—"}${r.g.drivers.length > 1 ? `<small class="more" title="${esc(r.g.drivers.slice(1).map((x) => `${x.effet > 0 ? "+" : ""}${fmt(x.effet, 1)} ${x.label}`).join(" · "))}">+${r.g.drivers.length - 1}</small>` : ""}</span>
       <span class="cst"><span class="cbar" title="${fmt(r.ur.cout.m2_bas)} à ${fmt(r.ur.cout.m2_haut)} €/m²"><i style="left:${(r.ur.cout.m2_bas / maxCost * 100).toFixed(1)}%;width:${Math.max(2, (r.ur.cout.m2_haut - r.ur.cout.m2_bas) / maxCost * 100).toFixed(1)}%"></i></span><small>${eur(r.ur.cout.bas)} – ${eur(r.ur.cout.haut)}</small></span>
       <span class="dl"><b>${r.ur.delai}</b> mois</span>
       <span class="go" aria-hidden="true">›</span>
@@ -537,6 +643,7 @@ function renderClassement() {
 }
 // « / » : aller à la recherche depuis n'importe où (hors champ de saisie)
 document.addEventListener("keydown", (e) => {
+  if (e.key === "?" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); showHelp(); return; }
   if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && $("#q")) { e.preventDefault(); $("#q").focus(); }
 });
 
@@ -1362,7 +1469,7 @@ async function renderPortfolio() {
         ${h.length > 1 ? historyChart(h, 220, 46) : ""}${last ? `<div class="small muted">historique (profil Équilibré) : ${fmt(last.global)}</div>` : ""}
         <div class="ktrend muted">${esc(trend)}${i.n_terrain ? ` · ${i.n_terrain} donnée(s) terrain` : ""}</div></div>`;
     }).join("") || `<div class="small muted" style="padding:6px">—</div>`}</div>`;
-  }).join("")}</div>` : `<div class="card empty">Le portfolio est vide. Ouvrez une friche depuis le classement et cliquez « Ajouter au portfolio ».</div>`;
+  }).join("")}</div>` : `<div class="card empty">Le portfolio est vide. Ouvrez une friche depuis le classement et cliquez « Ajouter au portfolio ».<div style="margin-top:10px"><button class="btn sm" onclick="setTab('classement')">Aller au classement</button></div></div>`;
   document.querySelectorAll(".kcard").forEach((c) => {
     c.ondragstart = (e) => e.dataTransfer.setData("text/plain", c.dataset.id);
     c.onclick = () => openDrawer(c.dataset.id, c.dataset.u || null);

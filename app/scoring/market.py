@@ -50,6 +50,11 @@ def residual_value(t: Tracker, usage: str, shock: float) -> tuple[float, float, 
     return 0.0, 0.0, "usage non marchand"
 
 
+def _meur(v: float) -> str:
+    """Montant en M€ à la française : signe, virgule décimale."""
+    return f"{v / 1e6:+.1f}".replace(".", ",")
+
+
 def compute_market(t: Tracker, usage: str, cost: dict, hyp: dict | None = None) -> dict:
     hyp = hyp or {}
     shock = float(hyp.get("prix_marche_pct", 0)) / 100
@@ -161,7 +166,7 @@ def compute_market(t: Tracker, usage: str, cost: dict, hyp: dict | None = None) 
     lvl = "forte" if score >= 65 else "moyenne" if score >= 45 else "faible"
     phrase = f"Attractivité {lvl}"
     if usage in MARKET_USAGES:
-        phrase += f" : bilan net estimé entre {net_lo/1e6:+.1f} et {net_hi/1e6:+.1f} M€ ({hyp_txt})."
+        phrase += f" : bilan net estimé entre {_meur(net_lo)} et {_meur(net_hi)} M€ ({hyp_txt})."
     else:
         phrase += " : usage non marchand, évalué sur sa valeur d'aménité."
     return {

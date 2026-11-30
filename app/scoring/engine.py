@@ -12,6 +12,7 @@ from __future__ import annotations
 from datetime import date
 import hashlib
 import json
+import re
 import threading
 
 from . import config as C
@@ -237,12 +238,33 @@ def evaluate_site(rec: Record, hyp: dict | None = None, usages: list[str] | None
     return res
 
 
+_DECIMAL = re.compile(r"(?<=\d)\.(?=\d)")
+_TEXT_KEYS = {"phrase", "label", "message", "motif", "etude"}
+
+
+def _fr(o):
+    """Virgule décimale française dans les textes destinés à l'utilisateur (0.3 ha -> 0,3 ha)."""
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k in _TEXT_KEYS and isinstance(v, str):
+                o[k] = _DECIMAL.sub(",", v)
+            elif isinstance(v, (dict, list)):
+                _fr(v)
+    elif isinstance(o, list):
+        for i, v in enumerate(o):
+            if isinstance(v, str):
+                o[i] = _DECIMAL.sub(",", v)
+            else:
+                _fr(v)
+    return o
+
+
 def _evaluate_site(rec: Record, hyp: dict | None, usages: list[str] | None, today: date | None) -> dict:
     missing = check_evaluable(rec)
     if missing:
         return {"evaluable": False, "manquants": missing}
     us = usages or list(C.USAGES)
-    res = {u: evaluate_usage(rec, u, hyp, today) for u in us}
+    res = {u: _fr(evaluate_usage(rec, u, hyp, today)) for u in us}
     return {"evaluable": True, "usages": res}
 
 
