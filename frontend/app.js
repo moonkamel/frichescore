@@ -18,7 +18,7 @@ const S = {
 const DIMS = ["d1", "d2", "d3", "d4", "d5"];
 const DSHORT = { d1: "Potentiel", d2: "Coût", d3: "Friction", d4: "Marché", d5: "Impact" };
 const TABS = [
-  ["classement", "Classement"], ["contre", "Contre-analyse"], ["couts", "Coûts cachés"],
+  ["classement", "Classement"], ["vue3d", "Vue 3D"], ["contre", "Contre-analyse"], ["couts", "Coûts cachés"],
   ["zan", "Horloge ZAN"], ["jumeau", "Jumeau"], ["portfolio", "Portfolio"], ["signaux", "Signaux"], ["donnees", "Données"], ["parametres", "Paramètres"],
 ];
 
@@ -260,7 +260,7 @@ function setTab(t) {
 }
 function render() {
   const m = $("#main"); m.classList.remove("anim"); void m.offsetWidth; m.classList.add("anim");
-  const f = { classement: renderClassement, contre: renderContre, couts: renderCouts, zan: renderZan, jumeau: renderJumeau, portfolio: renderPortfolio, signaux: renderSignaux, comptes: renderComptes, donnees: renderDonnees, parametres: renderParametres }[S.tab];
+  const f = { classement: renderClassement, vue3d: renderVue3d, contre: renderContre, couts: renderCouts, zan: renderZan, jumeau: renderJumeau, portfolio: renderPortfolio, signaux: renderSignaux, comptes: renderComptes, donnees: renderDonnees, parametres: renderParametres }[S.tab];
   f();
 }
 function perimeterLabel() {
@@ -381,6 +381,38 @@ function siteBadges(s) {
   if (s.portfolio) b.push(`<span class="chip ok">portfolio : ${esc(S.meta.stages[s.portfolio])}</span>`);
   if (s.signaux && s.signaux.opportunites) b.push(`<span class="chip gold" title="Signal d'opportunité non lu">◆ ${s.signaux.opportunites} signal${s.signaux.opportunites > 1 ? "s" : ""}</span>`);
   return b.join("");
+}
+
+/* ------------------------------------------------------------ vue 3D */
+async function renderVue3d() {
+  const { rows } = ranking();
+  const geo = rows.filter((r) => r.site.lat != null && r.site.lon != null);
+  $("#main").innerHTML = `<div class="section-head"><div><h2>Vue 3D — ${esc(perimeterLabel())}</h2>
+    <p>Chaque friche du périmètre est une colonne : <b>hauteur = FricheScore</b>, <b>emprise = surface</b>, couleur de l'ambre (faible) au vert (élevé). Les trois premières pulsent. Glisser pour tourner, molette pour zoomer, clic droit ou Maj + glisser pour se déplacer, clic sur une colonne pour ouvrir sa fiche.</p></div></div>
+    <div class="v3d-wrap"><div class="v3d" id="v3d"></div>
+      <div class="v3d-side card"><h3>Top 10 ${S.usage ? "— " + esc(S.meta.usages[S.usage]) : ""}</h3>
+        <ol class="v3d-top">${geo.slice(0, 10).map((r, i) => `<li><button data-fly="${i}"><span class="n">${i + 1}</span><span class="t">${esc(r.site.nom || r.site.id)}<small>${esc(r.site.commune || "")} · ${esc(S.meta.usages[r.usage])}</small></span><b style="color:${colorFor(r.g.global)}">${fmt(r.g.global)}</b></button></li>`).join("")}</ol>
+        <div class="row" style="margin-top:10px;gap:6px"><button class="btn sm sec" id="v3d-reset">Recentrer</button><button class="btn sm" id="v3d-open" disabled>Ouvrir la fiche</button></div>
+        <div class="v3d-legend"><span><i style="background:#e8a33a"></i>≤ 40</span><span><i style="background:#2fa58f"></i>60</span><span><i style="background:#3fe0a8"></i>≥ 85</span></div>
+        <p class="small muted" style="margin:8px 0 0">${geo.length} friche(s) localisée(s)${rows.length > geo.length ? ` · ${rows.length - geo.length} sans coordonnées, non affichée(s)` : ""}. Les filtres et la pondération du panneau de gauche s'appliquent.</p></div></div>`;
+  const box = $("#v3d");
+  if (!geo.length) { box.innerHTML = `<div class="alert info" style="margin:20px">Aucune friche localisée dans ce périmètre.</div>`; return; }
+  let V;
+  try {
+    const mod = await import("/static/vue3d.js");
+    if (!mod.supported()) throw new Error("WebGL indisponible sur ce navigateur");
+    const depts = (await loadDepts()).departements || [];
+    if (S.tab !== "vue3d") return;
+    V = mod.mount(box, { rows: geo, depts, onOpen: (r) => openDrawer(r.site.id, r.usage),
+      onHover: (r) => `<b>${esc(r.site.nom || r.site.id)}</b><div>${esc(r.site.commune || "")} · ${fmt((r.site.surface_m2 || 0) / 10000, 2)} ha</div><div><span style="font-size:18px;font-weight:700;color:#3fe0a8">${fmt(r.g.global)}</span> / 100 · ${esc(S.meta.usages[r.usage])} · rang ${r.rang}</div>` });
+  } catch (e) { box.innerHTML = `<div class="alert bad" style="margin:20px">Vue 3D indisponible : ${esc(e.message)}. Le classement reste accessible dans l'onglet Classement.</div>`; return; }
+  let sel = null;
+  document.querySelectorAll("[data-fly]").forEach((b) => (b.onclick = () => {
+    sel = geo[+b.dataset.fly]; V.flyTo(sel); $("#v3d-open").disabled = false;
+    document.querySelectorAll("[data-fly]").forEach((x) => x.classList.toggle("on", x === b));
+  }));
+  $("#v3d-reset").onclick = () => { V.reset(); sel = null; $("#v3d-open").disabled = true; document.querySelectorAll("[data-fly]").forEach((x) => x.classList.remove("on")); };
+  $("#v3d-open").onclick = () => sel && openDrawer(sel.site.id, sel.usage);
 }
 
 /* ------------------------------------------------------------ classement */

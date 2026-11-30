@@ -622,6 +622,12 @@ def contact(r: ContactReq, request: Request):
     return {"ok": True}
 
 
+@app.get("/api/vitrine")
+def vitrine():
+    """Données publiques de la scène 3D de la page d'accueil (friches Cartofriches de la base commune)."""
+    return service.vitrine()
+
+
 @app.get("/api/demandes")
 def demandes():
     return {"demandes": db.demande_list()}

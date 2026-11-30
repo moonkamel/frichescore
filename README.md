@@ -136,6 +136,13 @@ ajoute un surcoût de fondations — deux paramètres réglables.
 - Modèle : `GET /api/import/modele.csv` ; dictionnaire des colonnes : `GET /api/import/dictionnaire.csv`.
 - Provenance par colonne : ajouter `<colonne>__source`, `<colonne>__date`, `<colonne>__confiance`.
 
+### Vue 3D
+
+Onglet **Vue 3D** : les friches localisées du périmètre en colonnes sur les contours départementaux — hauteur =
+FricheScore, emprise proportionnelle à la surface, couleur de l'ambre au vert. Les filtres et pondérations du panneau
+s'appliquent ; survol = détail, clic = fiche, top 10 cliquable pour centrer la vue. Sans WebGL, un message renvoie au
+classement.
+
 ### Quelle étude lancer en premier ?
 
 Onglet **Contre-analyse**. Pour chaque site proche de la limite du top N et chaque étude préalable possible (diagnostic
@@ -242,7 +249,7 @@ démonstration). En ligne (`FRICHESCORE_AUTH=1`), elle est servie à la racine `
 en local, elle reste consultable sous `/presentation`. Les demandes de démonstration sont enregistrées en base et
 listées dans l'onglet **Organismes** (administrateur de la plateforme). Régler `FRICHESCORE_SITE_URL`
 (ex. `https://www.mondomaine.fr`) pour l'URL canonique, `robots.txt` et `sitemap.xml`. Les mentions légales
-(`site/mentions-legales.html`) contiennent des champs **[À compléter]** avant publication. Cinq guides sourcés sont publiés sous `/guides` (générés par `scripts/construire_guides.py`). Étude de mots-clés :
+(`site/mentions-legales.html`) contiennent des champs **[À compléter]** avant publication. La scène 3D d'accueil montre les **vraies friches** de la base commune (Cartofriches) du département choisi par `FRICHESCORE_VITRINE` (à défaut, le plus fourni) ; sans données réelles, un territoire fictif signalé comme tel. Jamais de données d'un client. Cinq guides sourcés sont publiés sous `/guides` (générés par `scripts/construire_guides.py`). Étude de mots-clés :
 [`docs/referencement.md`](docs/referencement.md).
 
 ## Extraction de documents par l'IA (optionnelle)

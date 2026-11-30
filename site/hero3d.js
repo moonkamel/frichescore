@@ -11,15 +11,26 @@ function supportsWebGL() {
   try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (e) { return false; }
 }
 
-if (canvas && supportsWebGL()) init();
+async function vitrine() {
+  // vraies friches (base commune, données publiques) si le serveur en a ; sinon, territoire fictif
+  try {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 3000);
+    const r = await fetch("/api/vitrine", { signal: ctl.signal }); clearTimeout(tm);
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d && d.reel ? d : null;
+  } catch (e) { return null; }
+}
+if (canvas && supportsWebGL()) vitrine().then(init);
 
+function esc(v) { return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
 function relief(x, z) {
   return 0.55 * Math.sin(x * 0.18) * Math.cos(z * 0.21) + 0.35 * Math.sin(x * 0.07 + z * 0.11) + 0.18 * Math.cos(x * 0.43 - z * 0.37);
 }
 
-function init() {
+function init(real) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   const scene = new THREE.Scene();
@@ -55,9 +66,26 @@ function init() {
 
   // --- friches : colonnes instanciées
   const r = rng(42);
-  const N = 150;
+  let N = 150;
   const sites = [];
-  for (let i = 0; i < N; i++) {
+  if (real) {
+    // projection des coordonnées réelles dans l'emprise de la scène (~46 × 32 unités)
+    const lons = real.friches.map((f) => f.lon), lats = real.friches.map((f) => f.lat);
+    const lat0 = (Math.min(...lats) + Math.max(...lats)) / 2, lon0 = (Math.min(...lons) + Math.max(...lons)) / 2;
+    const kx = Math.cos(lat0 * Math.PI / 180);
+    const sx = Math.max(0.01, (Math.max(...lons) - Math.min(...lons)) * kx), sz = Math.max(0.01, Math.max(...lats) - Math.min(...lats));
+    const K = Math.min(46 / sx, 32 / sz);
+    real.friches.forEach((f) => {
+      const x = (f.lon - lon0) * kx * K, z = -(f.lat - lat0) * K;
+      sites.push({ x, z, y: relief(x, z), score: f.score, f });
+    });
+    N = sites.length;
+    const a = document.querySelector("#hud-a .card"), b = document.querySelector("#hud-b .card"), note = document.querySelector(".hero-note");
+    const best = real.friches[0];
+    if (a && best) a.innerHTML = `<div class="t">${esc(best.nom || "Friche")}</div><div style="display:flex;align-items:baseline;gap:8px;margin-top:4px"><span class="score">${Math.round(best.score)}</span><span>/ 100 · ${esc((best.usage || "").toLowerCase())} · ${esc(best.commune || "")}</span></div>`;
+    if (b) { if (real.signal) b.innerHTML = `<div class="t"><span class="dot"></span>Signal d'opportunité</div><div style="margin-top:4px">${esc(real.signal.titre)}</div>`; else b.parentElement.remove(); }
+    if (note) note.textContent = `Données réelles : ${real.n} friches Cartofriches — ${real.territoire} · hauteur = FricheScore`;
+  } else for (let i = 0; i < N; i++) {
     // agglomérations : les friches se concentrent autour de quelques pôles
     const pole = [[-14, -6], [6, -10], [16, 6], [-4, 8], [-22, 10]][Math.floor(r() * 5)];
     const a = r() * Math.PI * 2, d = Math.pow(r(), 0.7) * 9;
@@ -103,16 +131,17 @@ function init() {
   });
 
   // un signal d'opportunité (anneau ambre) sur une friche moyenne
-  const sig = sites[Math.floor(N * 0.35)];
+  const sigReal = real && real.signal ? sites.find((s) => Math.abs(s.f.lon - real.signal.lon) < 1e-4 && Math.abs(s.f.lat - real.signal.lat) < 1e-4) : null;
+  const sig = real ? (sigReal || sites[0]) : sites[Math.floor(N * 0.35)];
   const sigRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 48), new THREE.MeshBasicMaterial({ color: 0xf2b134, transparent: true,
     opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-  sigRing.rotation.x = -Math.PI / 2; sigRing.position.set(sig.x, sig.y + 0.05, sig.z); scene.add(sigRing);
+  sigRing.rotation.x = -Math.PI / 2; sigRing.position.set(sig.x, sig.y + 0.05, sig.z); sigRing.visible = !real || !!sigReal; scene.add(sigRing);
 
   // --- étiquettes HTML accrochées à deux colonnes
   // choisies une fois la scène posée : une friche du haut du classement et le signal, dans la moitié droite
   const anchors = [
-    { el: document.getElementById("hud-a"), pool: sites.slice(0, 25), s: null },
-    { el: document.getElementById("hud-b"), pool: [sig, ...sites.slice(30, 80)], s: null },
+    { el: document.getElementById("hud-a"), pool: real ? sites.slice(0, 12) : sites.slice(0, 25), s: null },
+    { el: document.getElementById("hud-b"), pool: real ? (real.signal ? sites.filter((s) => Math.abs(s.f.lon - real.signal.lon) < 1e-4 && Math.abs(s.f.lat - real.signal.lat) < 1e-4).slice(0, 1) : []) : [sig, ...sites.slice(30, 80)], s: null },
   ];
   let picked = false;
 
@@ -172,9 +201,13 @@ function init() {
       picked = true;
       const used = [];
       anchors.forEach((a) => {
-        a.s = a.pool.find((s) => { const [x, y] = proj(s); return x > w * 0.6 && x < w * 0.9 && y > h * 0.3 && y < h * 0.75
+        a.s = a.pool.find((s) => { const [x, y] = proj(s); return (real ? x > w * 0.52 && x < w * 0.95 : x > w * 0.6 && x < w * 0.9) && y > h * 0.2 && y < h * 0.8
           && used.every(([ux, uy]) => Math.hypot(ux - x, uy - y) > 230); }) || null;
         if (a.s) used.push(proj(a.s));
+        if (a.s && real && a.el && a.el.id === "hud-a") {  // étiquette = la friche réellement désignée
+          const f = a.s.f, rk = real.friches.indexOf(f) + 1, card = a.el.querySelector(".card");
+          card.innerHTML = `<div class="t">${esc(f.nom || "Friche")} · n° ${rk}</div><div style="display:flex;align-items:baseline;gap:8px;margin-top:4px"><span class="score">${Math.round(f.score)}</span><span>/ 100 · ${esc((f.usage || "").toLowerCase())} · ${esc(f.commune || "")}</span></div>`;
+        }
       });
     }
     anchors.forEach(({ el, s }) => {
