@@ -61,6 +61,15 @@ def _compact_usage(ur: dict) -> dict:
     }
 
 
+def _refs(rec) -> str | None:
+    """Références cadastrales et SIREN (propriétaire, exploitants ICPE) : pour la recherche du classement."""
+    out = list(rec.get("_refcad") or [])
+    for k in ("siren_proprietaire", "siren_exploitants"):
+        v = rec.get(k)
+        out += [str(x) for x in (v if isinstance(v, list) else [v] if v else [])]
+    return "|".join(out) or None
+
+
 def scores(perimeter: dict) -> dict:
     sites = db.load_sites(perimeter)
     port = db.portfolio()
@@ -71,7 +80,7 @@ def scores(perimeter: dict) -> dict:
                 "departement": rec.get("departement"), "epci": rec.get("epci"), "lat": rec.get("lat"), "lon": rec.get("lon"),
                 "surface_m2": rec.get("surface_m2"), "type_friche": rec.get("type_friche"),
                 "statut": rec.get("statut_cartofriches"), "origine": rec.get("_origine"),
-                "portfolio": port.get(sid, {}).get("stage"), "signaux": sig.get(sid)}
+                "portfolio": port.get(sid, {}).get("stage"), "signaux": sig.get(sid), "refs": _refs(rec)}
         ev = evaluate_site(rec)
         if not ev["evaluable"]:
             out.append({**meta, "evaluable": False, "manquants": ev["manquants"]})

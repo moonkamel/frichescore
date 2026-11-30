@@ -369,6 +369,7 @@ def _derive_cartofriches(rec: Record, row: dict, today: str) -> None:
             refcad = [x for x in re.split(r"[\[\]',;| ]+", refcad) if x]
         if isinstance(refcad, list) and refcad:
             rec.set("nb_parcelles", len(refcad), Provenance(f"{src} — références cadastrales", today, "eleve"))
+            rec.values["_refcad"] = [str(x) for x in refcad][:200]  # recherche par parcelle (non utilisé dans le score)
     statut = str(row.get("site_statut") or "").lower()
     if "avec projet" in statut:
         rec.set("projet_connu", True, Provenance(src, today, "moyen", "statut « friche avec projet »"))

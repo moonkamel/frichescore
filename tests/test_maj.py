@@ -190,3 +190,12 @@ def test_import_csv_lance_l_enrichissement(c, monkeypatch):
         time.sleep(0.05)
     assert vus == ["import:csv-test"]
     db.delete_origin("import:csv-test")
+
+
+def test_recherche_parcelle_et_siren_exposees_au_classement():
+    from app.scoring.record import Record
+    rec = Record()
+    rec.values.update({"_refcad": ["59350000AB0123"], "siren_proprietaire": "552100554", "siren_exploitants": ["123456789"]})
+    assert service._refs(rec) == "59350000AB0123|552100554|123456789"
+    assert service._refs(Record()) is None
+    assert "refs" in service.scores({"type": "tout"})["sites"][0]

@@ -280,9 +280,11 @@ function ranking() {
   rows.sort((a, b) => b.g.global - a.g.global);
   rows.forEach((r, i) => (r.rangAll = i + 1));
   const f = S.filters;
-  const q = f.q.trim().toLowerCase();
+  const q = f.q.trim().toLowerCase(), qs = q.replace(/\s+/g, "");
   const filtered = rows.filter((r) => {
-    if (q && !(`${r.site.nom} ${r.site.commune} ${r.site.epci} ${r.site.id}`.toLowerCase().includes(q))) return false;
+    // nom, commune, EPCI, identifiant ; référence cadastrale et SIREN, espaces ignorés (« AB 123 », « 552 100 554 »)
+    if (q && !(`${r.site.nom} ${r.site.commune} ${r.site.epci} ${r.site.id}`.toLowerCase().includes(q)
+      || (qs.length >= 4 && String(r.site.refs || "").toLowerCase().replace(/\s+/g, "").includes(qs)))) return false;
     if (f.useFilter && !(r.site.usages[f.useFilter].dims.d1 > +f.useMin)) return false;
     if (f.minConf && r.g.confiance < +f.minConf) return false;
     if (f.noBlock && r.g.bloque) return false;
@@ -627,7 +629,7 @@ function renderClassement() {
   </header>
   <div class="toolbar">
     <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input type="search" id="q" placeholder="Rechercher un site, une commune, un EPCI…" value="${esc(f.q)}" aria-label="Rechercher"><kbd>/</kbd></label>
+      <input type="search" id="q" placeholder="Site, commune, EPCI, parcelle, SIREN…" value="${esc(f.q)}" aria-label="Rechercher"><kbd>/</kbd></label>
     <div class="usage-seg" role="radiogroup" aria-label="Usage">
       <button role="radio" aria-checked="${!S.usage}" data-us="">Tous</button>
       ${Object.entries(S.meta.usages).map(([k, l]) => `<button role="radio" aria-checked="${S.usage === k}" data-us="${k}">${esc(l.replace(" / logistique", "").replace(" au sol", ""))}</button>`).join("")}
@@ -1031,12 +1033,13 @@ function renderContre() {
   $("#main").innerHTML = `
   <div class="section-head"><div><h2>Contre-analyse — la short-list résiste-t-elle ?</h2>
     <p>Durcissez une ou plusieurs hypothèses et voyez quels sites du top ${st.top_n} restent en tête et lesquels s'effondrent. La simulation de Monte-Carlo rejoue ensuite chaque site en tirant ses incertitudes propres : un site bien documenté est plus robuste qu'un site au score égal construit sur des données fragiles.</p></div></div>
-  <div class="card"><h3>Poser une question</h3>
+  <nav class="toc" aria-label="Outils de la contre-analyse"><a href="#ct-q">Poser une question</a><a href="#ct-scn">Scénario de stress</a><a href="#mc-out">Monte-Carlo</a><a href="#ct-et" class="hl">Quelle étude lancer en premier ?</a></nav>
+  <div class="card" id="ct-q"><h3>Poser une question</h3>
     <p class="small muted" style="margin:4px 0 8px">Ex. : « Et si la mairie exigeait une zone humide compensatoire ? », « Quel impact d'une subvention de 500 k€ du Fonds Vert ? », « Que devient le top 5 si les prix baissent de 20 % et que les délais doublent ? ». L'IA traduit la question en hypothèses ; c'est le moteur qui calcule.</p>
     <textarea id="q-text" placeholder="Votre question…" style="min-height:54px">${esc(st.question || "")}</textarea>
     <div class="row" style="margin-top:6px;justify-content:flex-start"><button class="btn" id="q-go" style="flex:0;white-space:nowrap">Interpréter et lancer</button><span class="small muted" id="q-status" style="flex:1"></span></div>
     <div id="q-out">${st.qres ? questionHtml(st.qres) : ""}</div></div>
-  <div class="card">
+  <div class="card" id="ct-scn">
     <div class="seg" id="presets">${Object.entries(S.meta.presets).map(([k, l]) => `<button data-p="${k}" class="${st.preset === k ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
     <div class="grid3" style="margin-top:14px">
       <div class="slider"><span>Coût de dépollution</span><b>×${fmt(h.cout_depollution_mult, 1)}</b><input type="range" min="1" max="3" step="0.1" value="${h.cout_depollution_mult}" data-h="cout_depollution_mult"></div>
@@ -1056,7 +1059,7 @@ function renderContre() {
   </div>
   <div id="scn-out">${st.scn ? scnHtml(st.scn) : ""}</div>
   <div id="mc-out">${st.mc ? mcHtml(st.mc) : ""}</div>
-  <div class="card"><h3>Quelle étude lancer en premier ?</h3>
+  <div class="card" id="ct-et"><h3>Quelle étude lancer en premier ?</h3>
     <p class="small muted" style="margin:4px 0 8px">Pour chaque site proche de la limite du top ${st.top_n} et chaque étude préalable possible (diagnostic de sol, visite du bâti, zones humides, foncier, PLU, PPRi), l'outil simule les résultats plausibles de l'étude et calcule la <b>probabilité qu'elle change la sélection</b> : faire entrer un site dans le top ou l'en faire sortir. Une étude qui ne peut rien changer au classement n'est pas prioritaire pour décider. Les probabilités a priori sont affichées ; les coûts d'études se règlent dans Paramètres.</p>
     <div class="row" style="justify-content:flex-start;align-items:center"><label class="small" style="flex:0;white-space:nowrap">Budget d'études (k€)</label><input type="number" id="et-budget" value="${st.budget ?? 50}" min="0" step="5" style="width:90px;flex:0 0 90px">
       <button class="btn" id="et-go" style="flex:0;white-space:nowrap">Classer les études</button></div>
@@ -1068,6 +1071,7 @@ function renderContre() {
     catch (e) { $("#et-out").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
   };
   bindEtudes();
+  document.querySelectorAll(".toc a").forEach((a) => (a.onclick = (e) => { e.preventDefault(); const t = $(a.getAttribute("href")); if (t) t.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }));
   $("#q-go").onclick = async () => {
     const q = $("#q-text").value.trim(); if (q.length < 5) { toast("Saisissez une question."); return; }
     st.question = q; $("#q-go").disabled = true; $("#q-status").textContent = "Interprétation par l'IA puis calcul par le moteur…";
