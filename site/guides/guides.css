@@ -2,6 +2,7 @@
 *{box-sizing:border-box}body{margin:0;font:17px/1.7 system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;color:var(--ink);background:var(--bg)}
 a{color:var(--accent)}header.top{background:var(--dark)}header.top .wrap{display:flex;align-items:center;gap:14px;height:60px}
 .wrap{max-width:1100px;margin:0 auto;padding:0 20px}.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:700;font-size:18px}
+.logo-img{width:34px;height:34px;display:block}
 .logo{width:32px;height:32px;border-radius:8px;background:var(--accent);display:grid;place-items:center;font-weight:800;position:relative}
 .logo:after{content:"";position:absolute;right:5px;bottom:5px;width:7px;height:7px;border-radius:50%;background:var(--gold)}
 .sp{flex:1}.navl{color:#c9d3d9;text-decoration:none;font-size:15px}

@@ -245,6 +245,7 @@ CSS = """
 *{box-sizing:border-box}body{margin:0;font:17px/1.7 system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;color:var(--ink);background:var(--bg)}
 a{color:var(--accent)}header.top{background:var(--dark)}header.top .wrap{display:flex;align-items:center;gap:14px;height:60px}
 .wrap{max-width:1100px;margin:0 auto;padding:0 20px}.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:700;font-size:18px}
+.logo-img{width:34px;height:34px;display:block}
 .logo{width:32px;height:32px;border-radius:8px;background:var(--accent);display:grid;place-items:center;font-weight:800;position:relative}
 .logo:after{content:"";position:absolute;right:5px;bottom:5px;width:7px;height:7px;border-radius:50%;background:var(--gold)}
 .sp{flex:1}.navl{color:#c9d3d9;text-decoration:none;font-size:15px}
@@ -284,12 +285,12 @@ def page(title, description, canonical_path, body, jsonld, robots="index, follow
 <meta property="og:type" content="article"><meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="{html.escape(title)}"><meta property="og:description" content="{html.escape(description)}">
 <meta property="og:url" content="{{{{SITE_URL}}}}{canonical_path}">
-<link rel="icon" href="{ICON}">
+<link rel="icon" type="image/svg+xml" href="/site/assets/marque/favicon.svg">
 <link rel="stylesheet" href="/site/guides/guides.css">
 {ld}
 </head>
 <body>
-<header class="top"><div class="wrap"><a class="brand" href="/"><span class="logo">F</span>FricheScore</a><span class="sp"></span>
+<header class="top"><div class="wrap"><a class="brand" href="/"><img class="logo-img" src="/site/assets/marque/symbole.svg" width="36" height="36" alt="" aria-hidden="true">FricheScore</a><span class="sp"></span>
 <a class="navl" href="/guides">Guides</a><a class="btn" href="/#demo">Demander une démo</a></div></header>
 {body}
 <footer><div class="wrap">FricheScore — priorisation des friches industrielles et urbaines · <a href="/">Accueil</a> · <a href="/guides">Guides</a> · <a href="/mentions-legales">Mentions légales</a></div></footer>

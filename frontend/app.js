@@ -154,7 +154,7 @@ function peut(r) { return ROLE_RANG[role()] >= ROLE_RANG[r]; }
 function showLogin(msg) {
   if (showLogin._on) return; showLogin._on = true;
   document.body.innerHTML = `<div class="login-wrap"><form class="login-card" id="login-form" autocomplete="on">
-    <div class="brand" style="margin-bottom:14px"><span class="logo">F</span><div><strong style="color:var(--ink)">FricheScore</strong><small style="display:block;color:var(--muted)">Quelles friches méritent une étude en premier, et pourquoi</small></div></div>
+    <div class="brand" style="margin-bottom:14px"><img class="logo-img" src="/site/assets/marque/symbole.svg" width="36" height="36" alt="" aria-hidden="true"><div><strong style="color:var(--ink)">FricheScore</strong><small style="display:block;color:var(--muted)">Quelles friches méritent une étude en premier, et pourquoi</small></div></div>
     ${msg ? `<div class="alert info small">${esc(msg)}</div>` : ""}
     <label class="small muted">Adresse électronique</label><input type="email" id="lg-email" autocomplete="username" required autofocus>
     <label class="small muted" style="margin-top:8px;display:block">Mot de passe</label><input type="password" id="lg-pw" autocomplete="current-password" required>

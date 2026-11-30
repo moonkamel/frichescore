@@ -339,3 +339,6 @@ tr.click:hover td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .v3d-legend { display: flex; gap: 12px; margin-top: 12px; font-size: 12px; color: var(--muted); }
 .v3d-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 @media (max-width: 1100px) { .v3d-wrap { grid-template-columns: 1fr; } }
+
+.logo-img { width: 36px; height: 36px; display: block; flex: none; filter: drop-shadow(0 2px 6px rgba(63,224,168,.25)); }
+.login-card .logo-img { width: 44px; height: 44px; }
