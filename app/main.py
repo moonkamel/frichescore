@@ -1,6 +1,7 @@
 """API FricheScore (FastAPI). Sert aussi l'interface web statique."""
 from __future__ import annotations
 
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -173,7 +174,9 @@ def meta():
 
 @app.post("/api/scores")
 def scores(p: Perimeter):
-    return service.scores(p.model_dump())
+    # réponse volumineuse (plusieurs milliers de sites) : sérialisée directement, sans jsonable_encoder
+    body = json.dumps(service.scores(p.model_dump()), ensure_ascii=False, separators=(",", ":"))
+    return Response(body, media_type="application/json")
 
 
 @app.post("/api/sites/{sid}")

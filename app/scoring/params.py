@@ -126,6 +126,7 @@ SCHEMA_BY_PATH = {x["path"]: x for x in SCHEMA}
 
 # Instantané des valeurs par défaut, pris à l'import (avant toute surcharge)
 _DEFAULTS: dict = {}
+VERSION = 0  # incrémenté à chaque application de paramètres
 
 
 def _resolve(path: str):
@@ -204,6 +205,8 @@ def validate(path: str, value) -> tuple[object, str | None]:
 def apply(overrides: dict[str, object]) -> list[str]:
     """Remet tous les paramètres à leur valeur par défaut puis applique les
     surcharges valides. Retourne les erreurs (surcharges ignorées)."""
+    global VERSION
+    VERSION += 1  # invalide les évaluations mises en cache (engine.evaluate_site)
     errors = []
     for path in SCHEMA_BY_PATH:
         _set_value(path, copy.deepcopy(_DEFAULTS[path]))

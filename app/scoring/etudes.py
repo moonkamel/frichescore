@@ -91,6 +91,9 @@ def _score(rec: Record, usage: str | None, weights: dict, d5: bool, today) -> tu
     return g["global"], u
 
 
+MAX_EXAMINES = 80
+
+
 def valeur_information(sites: dict[str, Record], ranked: dict[str, dict], usage: str | None, weights: dict, d5: bool,
                        top_n: int = 10, budget_keur: float | None = None, marge: float = 20.0,
                        today: date | None = None) -> dict:
@@ -104,13 +107,16 @@ def valeur_information(sites: dict[str, Record], ranked: dict[str, dict], usage:
                            "aucune étude ne peut changer la sélection. Réduisez le top N ou élargissez le périmètre."}
     seuil = (scores[order[top_n - 1]] + scores[order[top_n]]) / 2
     rows = []
-    for rang, sid in enumerate(order, 1):
+    rang_de = {sid: i for i, sid in enumerate(order, 1)}
+    # sites dont le score est proche du seuil (au plus MAX_EXAMINES, les plus proches d'abord) : sur un grand
+    # périmètre, une étude ne peut pas changer la décision d'un site très loin de la ligne de coupe
+    proches = sorted((sid for sid in order if abs(scores[sid] - seuil) <= marge), key=lambda k: abs(scores[k] - seuil))
+    for sid in sorted(proches[:MAX_EXAMINES], key=rang_de.get):
+        rang = rang_de[sid]
         g0 = scores[sid]
-        if abs(g0 - seuil) > marge:
-            continue
-        others = sorted((v for k, v in scores.items() if k != sid), reverse=True)
-        barre = others[top_n - 1]  # score à dépasser pour être dans le top N
         dedans = rang <= top_n
+        # score à dépasser pour être dans le top N, les autres sites restant inchangés
+        barre = scores[order[top_n]] if dedans else scores[order[top_n - 1]]
         rec = sites[sid]
         for e in etudes_possibles(rec):
             res, p_change, esp = [], 0.0, 0.0
@@ -149,5 +155,6 @@ def valeur_information(sites: dict[str, Record], ranked: dict[str, dict], usage:
                 total += c
     attendu = sum(s["p_changement"] for s in selection)
     return {"etudes": rows, "top_n": top_n, "seuil": round(seuil, 1), "sites_examines": len({r["site"] for r in rows}),
+            "sites_proches_du_seuil": len(proches),
             "selection": selection, "budget_keur": budget_keur, "cout_selection_keur": round(total, 1),
             "decisions_changees_attendues": round(attendu, 2)}

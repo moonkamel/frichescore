@@ -377,6 +377,20 @@ def lancer(declencheur: str = "manuel") -> dict:
 _started = False
 
 
+def prechauffer() -> int:
+    """Calcule à l'avance le classement de chaque organisme : la première ouverture de l'application est instantanée."""
+    from . import service, tenant
+    orgs = [r["id"] for r in db.org_list()] if tenant.auth_enabled() else [tenant.LOCAL]
+    n = 0
+    for o in orgs:
+        try:
+            with tenant.as_org(o), tenant.PARAMS.use(o):
+                n += service.scores({"type": "tout"})["n"]
+        except Exception:  # noqa: BLE001
+            pass
+    return n
+
+
 def demarrer_planificateur(intervalle: float = 30.0) -> bool:
     global _started
     if _started or os.environ.get("FRICHESCORE_PLANIFICATEUR", "1") == "0":
@@ -384,9 +398,13 @@ def demarrer_planificateur(intervalle: float = 30.0) -> bool:
     _started = True
 
     def boucle():
+        chaud = None
         while True:
             try:
                 now = maintenant()
+                if chaud != now.date():  # une fois par jour (la date entre dans la clé du cache d'évaluation)
+                    chaud = now.date()
+                    prechauffer()
                 # sauvegarde quotidienne de la base (à partir de 2 h), indépendante de la mise à jour
                 from . import sauvegarde
                 if sauvegarde.garder() and now.hour >= 2 and db.setting_get("sauvegarde_derniere") != now.date().isoformat():

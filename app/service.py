@@ -47,8 +47,12 @@ def _w(weights, d5):
 def _compact_usage(ur: dict) -> dict:
     return {
         "dims": ur["dims"], "conf": ur["conf"], "blockers": ur["blockers"],
-        "weak": {k: v[:2] for k, v in ur["weak"].items()},
-        "contribs": {k: v[:4] for k, v in ur["contribs"].items()},
+        # le classement n'affiche que les 3 facteurs principaux et la donnée la plus fragile : la fiche détaillée
+        # (/api/sites/{id}) renvoie le reste
+        "weak": {k: [{"key": x["key"], "confiance": x["confiance"], "manquant": x["manquant"]} for x in v[:2]]
+                 for k, v in ur["weak"].items()},
+        "contribs": {k: [{"label": x["label"], "delta": x["delta"], "key": x["key"]} for x in v[:3]]
+                     for k, v in ur["contribs"].items()},
         "cout": {"bas": ur["cost"]["total_bas"], "haut": ur["cost"]["total_haut"], "m2_bas": ur["cost"]["eur_m2_bas"],
                  "m2_haut": ur["cost"]["eur_m2_haut"], "risque": ur["cost"]["risque"]},
         "delai": ur["friction"]["delai_total_mois"],

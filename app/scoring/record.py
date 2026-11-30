@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date
+from functools import lru_cache
 from typing import Any
 
 CONFIDENCE_WEIGHT = {"eleve": 1.0, "moyen": 0.75, "faible": 0.45}
@@ -53,6 +54,11 @@ def age_years(d: str | None, today: date | None = None) -> float | None:
 
 def age_factor(d: str | None, today: date | None = None) -> float:
     """1.0 jusqu'à 3 ans, décroît à 0.7 à 10 ans, 0.6 au-delà. Date inconnue : 0.8."""
+    return _age_factor(d, today or date.today())
+
+
+@lru_cache(maxsize=4096)
+def _age_factor(d: str | None, today: date) -> float:
     a = age_years(d, today)
     if a is None:
         return 0.8
@@ -142,6 +148,8 @@ class Tracker:
         if not self.used:
             return 0.5, []
         tot = sum(self.used.values())
+        if self.today is None:
+            self.today = date.today()
         detail = []
         acc = 0.0
         for k, imp in self.used.items():

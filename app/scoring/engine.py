@@ -10,6 +10,9 @@ Règles imposées par la conception produit :
 from __future__ import annotations
 
 from datetime import date
+import hashlib
+import json
+import threading
 
 from . import config as C
 from .cost import compute_cost
@@ -204,8 +207,37 @@ def recommendations(rec: Record, ur: dict | None = None) -> list[dict]:
 
 
 # ---------------------------------------------------------------- site complet
+_CACHE: dict = {}
+_CACHE_MAX = 60000
+_CACHE_LOCK = threading.Lock()
+
+
+def _fingerprint(rec: Record) -> str:
+    v = json.dumps(rec.values, sort_keys=True, default=str, ensure_ascii=False)
+    p = json.dumps({k: (x.confiance, x.date) for k, x in rec.prov.items()}, sort_keys=True, default=str)
+    return hashlib.blake2b((v + p).encode(), digest_size=16).hexdigest()
+
+
 def evaluate_site(rec: Record, hyp: dict | None = None, usages: list[str] | None = None,
                   today: date | None = None) -> dict:
+    """Évaluation complète d'un site. Sans hypothèse de stress, le résultat est mis en cache (clé : version
+    des paramètres, date, usages, empreinte de la fiche). Le résultat est en lecture seule."""
+    if hyp:
+        return _evaluate_site(rec, hyp, usages, today)
+    from . import params  # la version change aussi quand un autre organisme applique ses paramètres
+    key = (params.VERSION, today or date.today(), tuple(usages) if usages else None, _fingerprint(rec))
+    hit = _CACHE.get(key)
+    if hit is not None:
+        return hit
+    res = _evaluate_site(rec, None, usages, today)
+    with _CACHE_LOCK:
+        if len(_CACHE) >= _CACHE_MAX:
+            _CACHE.clear()
+        _CACHE[key] = res
+    return res
+
+
+def _evaluate_site(rec: Record, hyp: dict | None, usages: list[str] | None, today: date | None) -> dict:
     missing = check_evaluable(rec)
     if missing:
         return {"evaluable": False, "manquants": missing}
