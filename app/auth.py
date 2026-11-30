@@ -15,7 +15,7 @@ from . import db, tenant
 COOKIE = "fs_session"
 SESSION_HEURES = int(os.environ.get("FRICHESCORE_SESSION_HEURES", "12"))
 OUVERT = {("POST", "/api/auth/connexion"), ("GET", "/api/auth/moi"), ("POST", "/api/auth/deconnexion"),
-          ("POST", "/api/contact"), ("GET", "/api/vitrine")}
+          ("POST", "/api/contact")}
 
 # Rôle minimal par route (méthode, motif). Tout le reste : lecteur.
 _R = [

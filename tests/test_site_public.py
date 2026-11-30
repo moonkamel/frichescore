@@ -59,25 +59,3 @@ def test_images_non_deformees():
     html = (main.SITE / "index.html").read_text(encoding="utf-8")
     assert "img{max-width:100%;height:auto" in html
 
-
-def test_vitrine_base_commune_seulement(monkeypatch):
-    from app import service
-    from app.scoring.record import Provenance
-    service._VITRINE.update(t=0, data=None)
-    with TestClient(app) as c:
-        base = next(r for r in db.load_sites({"type": "departement", "values": ["59"]}).values())
-        P = Provenance("Cartofriches", "2026-01-01", "eleve")
-        for i in range(20):
-            rec = base.copy(); rec.values.pop("_origine", None)
-            rec.set("id", f"vit-{i}", P); rec.set("departement", "59", P); rec.set("lat", 50.6 + i * 0.01, P); rec.set("lon", 3.0 + i * 0.01, P)
-            db.upsert_friche(rec, "cartofriches")
-        prive = base.copy(); prive.values.pop("_origine", None); prive.set("id", "vit-prive", P); prive.set("departement", "59", P)
-        prive.set("lat", 49.123, P); prive.set("lon", 2.456, P)
-        db.upsert_friche(prive, "csv-client")  # friche d'un client : jamais dans la vitrine publique
-        monkeypatch.setenv("FRICHESCORE_VITRINE", "59")
-        monkeypatch.setenv("FRICHESCORE_AUTH", "1")
-        v = c.get("/api/vitrine").json()  # accessible sans connexion
-        assert v["reel"] and v["n"] >= 20 and "Nord" in v["territoire"]
-        assert all(set(f) >= {"lon", "lat", "score"} for f in v["friches"])
-        assert (49.123, 2.456) not in {(f["lat"], f["lon"]) for f in v["friches"]}
-    db.delete_origin("cartofriches"); db.delete_origin("csv-client"); service._VITRINE.update(t=0, data=None)

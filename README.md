@@ -249,7 +249,7 @@ démonstration). En ligne (`FRICHESCORE_AUTH=1`), elle est servie à la racine `
 en local, elle reste consultable sous `/presentation`. Les demandes de démonstration sont enregistrées en base et
 listées dans l'onglet **Organismes** (administrateur de la plateforme). Régler `FRICHESCORE_SITE_URL`
 (ex. `https://www.mondomaine.fr`) pour l'URL canonique, `robots.txt` et `sitemap.xml`. Les mentions légales
-(`site/mentions-legales.html`) contiennent des champs **[À compléter]** avant publication. La scène 3D d'accueil montre les **vraies friches** de la base commune (Cartofriches) du département choisi par `FRICHESCORE_VITRINE` (à défaut, le plus fourni) ; sans données réelles, un territoire fictif signalé comme tel. Jamais de données d'un client. Cinq guides sourcés sont publiés sous `/guides` (générés par `scripts/construire_guides.py`). Étude de mots-clés :
+(`site/mentions-legales.html`) contiennent des champs **[À compléter]** avant publication. L'illustration d'accueil (une friche repérée, diagnostiquée, dépolluée puis reconvertie) est un SVG animé une seule fois, généré par `scripts/construire_hero.py`, sans bibliothèque 3D ni effet au défilement. Cinq guides sourcés sont publiés sous `/guides` (générés par `scripts/construire_guides.py`). Étude de mots-clés :
 [`docs/referencement.md`](docs/referencement.md).
 
 ## Extraction de documents par l'IA (optionnelle)

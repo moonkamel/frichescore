@@ -22,8 +22,6 @@ services:
       - FRICHESCORE_AUTH=${FRICHESCORE_AUTH:-0}
       # Cookie de session réservé au HTTPS (laisser 1 en production derrière HTTPS)
       - FRICHESCORE_COOKIE_SECURE=${FRICHESCORE_COOKIE_SECURE:-1}
-      # Départements montrés en 3D sur la page d'accueil (friches Cartofriches de la base commune), ex. 59,62
-      - FRICHESCORE_VITRINE=${FRICHESCORE_VITRINE:-}
       # Mettre 0 pour désactiver le planificateur de mise à jour nocturne
       - FRICHESCORE_PLANIFICATEUR=${FRICHESCORE_PLANIFICATEUR:-1}
     ports:
