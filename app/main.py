@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -330,7 +331,11 @@ async def import_csv(file: UploadFile = File(...), source: str = Form("import CS
     if len(raw) > 30 * 1024 * 1024:
         raise HTTPException(413, "fichier trop volumineux (30 Mo maximum)")
     text, enc = service.decode_bytes(raw)
-    return service.import_csv(text, source or file.filename, date or None, dry_run, enc)
+    rep = service.import_csv(text, source or file.filename, date or None, dry_run, enc)
+    if not dry_run and rep.get("importees") and os.environ.get("FRICHESCORE_ENRICHIR_IMPORT", "1") == "1":
+        slug = rep["origine"]
+        rep["enrichissement"] = _start_job(lambda prog: service.enrich_import(slug, prog), "Indicateurs des friches importées")
+    return rep
 
 
 class CartoReq(BaseModel):
@@ -670,6 +675,13 @@ def demandes():
 
 
 # ------------------------------------------------------- mise à jour automatique et packs
+@app.get("/api/fraicheur")
+def fraicheur():
+    """Statut de la mise à jour quotidienne et date de chaque source : visible par tous les utilisateurs."""
+    from . import maj
+    return maj.fraicheur()
+
+
 @app.get("/api/maj")
 def maj_get():
     from . import maj

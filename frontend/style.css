@@ -480,6 +480,24 @@ aside { background: #fbfcfa; padding: 18px 16px 30px; }
 .help-cols h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
 .help-cols dt { font-weight: 700; margin-top: 10px; } .help-cols dd { margin: 2px 0 0; font-size: 13px; color: var(--ink-2); }
 .kbd-tbl td { padding: 4px 8px 4px 0; font-size: 13px; } .kbd-tbl kbd { white-space: nowrap; }
-@media (max-width: 760px) { .help-cols { grid-template-columns: 1fr; } .tab-sep { display: none; } #btn-share { display: none; } }
+@media (max-width: 760px) { .help-cols { grid-template-columns: 1fr; } .tab-sep { display: none; } }
 @media (max-width: 1600px) { #tabs button { padding: 8px 7px; font-size: 13px; } .tab-sep { margin: 0 3px; } header .btn.ghost { padding-left: 10px; padding-right: 10px; } }
 @media (max-width: 1500px) { #tabs button { padding: 8px 6px; } }
+
+/* --- fraîcheur des données --- */
+.fresh { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.fresh i, .fresh-dot { width: 8px; height: 8px; border-radius: 50%; background: #8fa0aa; flex: none; }
+.fresh small { opacity: .75; font-weight: 500; }
+.fresh.ok i, .fresh-dot.ok { background: #3fe0a8; box-shadow: 0 0 8px #3fe0a8; }
+.fresh.warn i, .fresh-dot.warn { background: #f2b134; }
+.fresh.bad i, .fresh-dot.bad { background: #ff6b5a; }
+.fresh.run i, .fresh-dot.run { background: #f2b134; animation: fsPulse 1.2s ease-in-out infinite; }
+@keyframes fsPulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .fresh.run i, .fresh-dot.run { animation: none; } }
+.fresh-head { display: flex; gap: 12px; align-items: flex-start; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #f4f7f4; }
+.fresh-head .fresh-dot { width: 12px; height: 12px; margin-top: 5px; }
+.kpis-mini { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; }
+@media (max-width: 2100px) { .fresh small { display: none; } }
+@media (max-width: 760px) { .fresh span { display: none; } }
+#btn-share { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 1600px) { #btn-share span { display: none; } }

@@ -158,6 +158,58 @@ async function shareView() {
   try { await navigator.clipboard.writeText(url); toast("Lien copié : votre collègue retrouvera ce périmètre, cet usage, cette pondération et ces filtres."); }
   catch (e) { prompt("Copiez ce lien :", url); }
 }
+/* ------------------------------------------------- fraîcheur des données */
+const FRESH = {
+  a_jour: ["ok", "À jour"], partiel: ["warn", "À jour (réserves)"], en_cours: ["run", "Mise à jour…"],
+  echec: ["bad", "Échec de mise à jour"], en_retard: ["bad", "Données en retard"], jamais: ["idle", "Mise à jour prévue"],
+};
+// date et heure lues telles que le serveur les écrit (heure de Paris), sans conversion vers le fuseau du poste
+const dtFr = (iso) => {
+  if (!iso) return "—";
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/); if (!m) return iso;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return `${d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })} à ${m[4]}:${m[5]}`;
+};
+const quand = (iso) => {
+  if (!iso) return "jamais"; const d = new Date(iso), now = new Date();
+  const j = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 864e5);
+  const h = (String(iso).match(/T(\d{2}:\d{2})/) || [])[1] || d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  return j === 0 ? `aujourd'hui à ${h}` : j === 1 ? `hier à ${h}` : `le ${d.toLocaleDateString("fr-FR")}`;
+};
+async function refreshFreshness() {
+  try { S.fresh = await api("/api/fraicheur"); } catch (e) { return; }
+  const f = S.fresh, [cls, lbl] = FRESH[f.statut] || FRESH.jamais, b = $("#btn-fresh");
+  const sub = f.statut === "jamais" ? `prévue ${quand(f.prochaine)}` : f.statut === "en_cours" ? "en arrière-plan" : quand(f.derniere_reussie || (f.derniere || {}).fin);
+  b.className = `btn ghost fresh ${cls}`; b.innerHTML = `<i aria-hidden="true"></i><span>${lbl}</span><small>${esc(sub)}</small>`;
+  b.setAttribute("aria-label", `${lbl}, ${sub}. Afficher le détail de la fraîcheur des données`);
+}
+async function showFreshness() {
+  await refreshFreshness();
+  const f = S.fresh; if (!f) { toast("Statut de mise à jour indisponible."); return; }
+  const [cls, lbl0] = FRESH[f.statut] || FRESH.jamais, d = f.derniere;
+  const lbl = { ok: "Données à jour", warn: "Données à jour, avec réserves" }[cls] || lbl0;
+  const ET = { ok: ["ok", "à jour"], partiel: ["warn", "partiel"] };
+  const dlg = document.createElement("div");
+  dlg.className = "help-dlg"; dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-label", "Fraîcheur des données");
+  dlg.innerHTML = `<div class="help-box"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Fraîcheur des données</h2><button class="btn sm sec" data-x aria-label="Fermer" style="flex:0">✕</button></div>
+    <div class="fresh-head"><span class="fresh-dot ${cls}"></span><div><b>${lbl}</b><div class="small muted">Mise à jour automatique chaque jour à ${esc(f.heure)} (${esc(f.fuseau)}) : vous n'avez rien à lancer.
+      ${d ? `Dernière exécution : ${dtFr(d.debut)} → ${dtFr(d.fin).replace(/^.* à /, "")}${d.duree_s != null ? ` (${Math.max(1, Math.round(d.duree_s / 60))} min)` : ""}.` : "Aucune exécution pour l'instant."}
+      ${f.prochaine ? ` Prochaine : ${dtFr(f.prochaine)}.` : ""}</div></div></div>
+    ${d ? `<div class="kpis-mini"><span><b>${d.nb_nouvelles || 0}</b> nouvelle(s) friche(s)</span><span><b>${d.nb_scores_modifies || 0}</b> score(s) modifié(s)</span><span><b>${d.signaux_nouveaux || 0}</b> signal(aux)</span></div>` : ""}
+    <h3 style="margin-top:16px">Étapes de la dernière mise à jour</h3>
+    ${d && d.etapes.length ? `<table class="fv"><thead><tr><th>Étape</th><th>Statut</th><th>Détail</th></tr></thead><tbody>${d.etapes.map((e) => { const [c, l] = ET[e.etat] || ["", e.etat]; return `<tr><td>${esc(e.libelle)}</td><td><span class="chip ${c}">${l}</span></td><td class="small">${esc(e.detail || "")}${e.nb_erreurs ? `<details><summary>${e.nb_erreurs} message(s)</summary>${e.erreurs.map(esc).join("<br>")}</details>` : ""}</td></tr>`; }).join("")}</tbody></table>`
+      : `<p class="small muted">${d && d.etat === "erreur" ? "La dernière exécution a échoué avant de commencer les étapes ; elle sera retentée à la prochaine échéance." : "Le détail apparaîtra après la première mise à jour."}</p>`}
+    <h3 style="margin-top:16px">Date des données, par source</h3>
+    <table class="fv"><thead><tr><th>Source</th><th class="num">Valeurs</th><th>Données datées de</th><th>Rafraîchissement</th></tr></thead><tbody>
+      ${f.sources.map((x) => `<tr><td>${esc(x.source)}</td><td class="num">${fmt(x.valeurs)}</td><td>${esc(x.date_donnees || "—")}</td><td class="small">${x.quotidienne ? `chaque nuit${f.derniere_reussie ? ` · vérifiée ${quand(f.derniere_reussie)}` : ""}` : "à l'import ou à la saisie"}</td></tr>`).join("")}</tbody></table>
+    <p class="small muted" style="margin-top:6px">« Données datées de » : millésime publié par le producteur (ex. DVF de l'année écoulée), pas la date de téléchargement.</p>
+    <h3 style="margin-top:16px">Sauvegarde</h3><p class="small">${f.sauvegarde ? `Dernière sauvegarde de la base : ${esc(f.sauvegarde.fichier.replace(/^frichescore-|\.db$/g, "").replace(/(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/, "$3/$2/$1 à $4:$5"))}.` : "Première sauvegarde automatique cette nuit."}</p></div>`;
+  const close = () => { dlg.remove(); document.removeEventListener("keydown", onk, true); };
+  const onk = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+  dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest("[data-x]")) close(); });
+  document.addEventListener("keydown", onk, true);
+  document.body.appendChild(dlg); dlg.querySelector("[data-x]").focus();
+}
 function showHelp() {
   const dlg = document.createElement("div");
   dlg.className = "help-dlg"; dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-label", "Aide");
@@ -296,6 +348,8 @@ async function boot() {
   S.weights = { ...S.meta.profiles.equilibre.weights };
   $("#tabs").innerHTML = TABS.map(([k, l]) => `${TAB_GROUP_START[k] ? `<span class="tab-sep" aria-hidden="true" title="${TAB_GROUP_START[k]}"></span>` : ""}<button data-tab="${k}" title="${esc(TAB_HELP[k] || "")}">${l}</button>`).join("");
   $("#btn-help").onclick = showHelp;
+  $("#btn-fresh").onclick = showFreshness;
+  refreshFreshness(); setInterval(refreshFreshness, 5 * 60 * 1000);
   $("#btn-share").onclick = shareView;
   $("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setTab(b.dataset.tab); });
   $("#btn-csv").onclick = () => download("/api/export/csv", ctx(), "frichescore_classement.csv");
@@ -1520,16 +1574,7 @@ async function renderDonnees() {
       <label class="toggle" style="flex:0;white-space:nowrap" title="Gare, transports collectifs, ensoleillement, risques naturels (≈ 1 s par friche)"><input type="checkbox" id="cf-site" checked> Indicateurs de site</label>
       <button class="btn" id="cf-go" style="flex:0;white-space:nowrap">Importer</button></div>
     <div id="cf-out" class="small" style="margin-top:6px"></div>
-    <h4 style="margin-top:16px">Indicateurs communaux des friches réelles</h4>
-    <p class="small muted" style="margin:4px 0 6px">Population et mairie (API Géo), zonage ABC, vacance des logements (LOVAC), logements autorisés (SITADEL, interrogé commune par commune) et consommation d'espaces (Cerema). Les fichiers nationaux sont téléchargés une fois puis gardés en cache 30 jours. À relancer après un import CSV ou pour rafraîchir les données.</p>
-    <div class="row" style="justify-content:flex-start"><button class="btn sec" id="com-go" style="flex:0;white-space:nowrap">Mettre à jour les indicateurs communaux</button>
-      <label class="toggle" style="flex:0;white-space:nowrap"><input type="checkbox" id="com-refresh"> retélécharger les fichiers nationaux</label></div>
-    <div id="com-out" class="small" style="margin-top:6px"></div>
-    <h4 style="margin-top:16px">Indicateurs de site des friches réelles</h4>
-    <p class="small muted" style="margin:4px 0 6px">Gare la plus proche (SNCF), desserte en transports collectifs (arrêts OpenStreetMap à moins de 400 m, modes lourds à moins de 600 m), ensoleillement (PVGIS), risque d'inondation et aléa argiles (Géorisques). Le rapport de risques à l'adresse est limité à 1 appel par seconde : comptez environ 1 s par friche.</p>
-    <div class="row" style="justify-content:flex-start"><button class="btn sec" id="site-go" style="flex:0;white-space:nowrap">Mettre à jour les indicateurs de site</button>
-      <label class="toggle" style="flex:0;white-space:nowrap"><input type="checkbox" id="site-adr" checked> risques à l'adresse (sinon : risques de la commune, plus rapide)</label></div>
-    <div id="site-out" class="small" style="margin-top:6px"></div>
+    <div class="alert info" style="margin-top:14px">Plus rien à mettre à jour à la main : chaque jour à 2 h, le serveur rafraîchit toutes les friches importées (Cartofriches, Géorisques, DVF, indicateurs communaux et de site, signaux BODACC). Un fichier CSV importé est enrichi automatiquement dans la foulée. Statut et date de chaque source : bouton de fraîcheur en haut de l'écran.</div>
     <p class="small muted" style="margin-top:6px">Arrêts de transport : © contributeurs OpenStreetMap, licence ODbL.</p></div>
   <div class="card" id="maj-card"><h3>Mise à jour automatique et packs de données</h3><p class="small muted">Chargement…</p></div>
   <div class="card doc"><h3>Méthode</h3>
@@ -1561,6 +1606,14 @@ async function renderDonnees() {
       const ex = $("#imp-exp"); if (ex) ex.onclick = () => saveCSV("rapport_import.csv", ["ligne", "colonne", "valeur", "niveau", "probleme"], r.problemes.map((p) => [p.ligne, p.colonne, p.valeur, p.niveau, p.message]));
       const go = $("#imp-go2"); if (go) go.onclick = () => doImport(false);
       if (!dry) { S.meta = await api("/api/meta"); await loadSites(true); renderSide(); }
+      if (!dry && r.enrichissement) {
+        $("#imp-out").insertAdjacentHTML("afterbegin", `<div class="card alert info" id="imp-enr">Récupération automatique des indicateurs (communes, gare, transports, ensoleillement, risques, PLU) en tâche de fond : vous pouvez continuer à travailler, les scores se mettront à jour seuls.</div>`);
+        pollJob(r.enrichissement, document.createElement("div")).then(async (st) => {
+          const box = $("#imp-enr");
+          if (box) box.innerHTML = st.etat === "termine" ? `Indicateurs récupérés : ${st.rapport.communes} commune(s), ${st.rapport.sites} friche(s).${st.rapport.erreurs.length ? ` ${st.rapport.erreurs.length} message(s) : voir le panneau de fraîcheur.` : ""}` : `Récupération des indicateurs incomplète : ${esc(st.erreur || "")}. Elle sera reprise cette nuit.`;
+          await loadSites(true); if (S.tab === "classement") render();
+        }).catch(() => {});
+      }
     } catch (e) { $("#imp-out").innerHTML = `<div class="card alert bad">Erreur : ${esc(e.message)}</div>`; }
   };
   $("#imp-check").onclick = () => doImport(true);
@@ -1713,8 +1766,7 @@ async function renderMaj() {
   box.innerHTML = `<h3>Mise à jour automatique et packs de données</h3>
     <p class="small muted" style="margin:4px 0 8px">Chaque nuit, le serveur remet la base à jour pour que personne n'attende les API publiques. Deux modes : interroger <b>directement les API</b> (Cartofriches, Géorisques, DVF, indicateurs communaux et de site) ou télécharger les <b>packs départementaux</b> préparés par un serveur FricheScore central. Vos saisies terrain, votre portfolio et vos documents ne sont jamais modifiés ni inclus dans un pack.</p>
     <div class="grid3" style="align-items:end">
-      <label class="toggle"><input type="checkbox" id="maj-actif" ${r.actif ? "checked" : ""}> Mise à jour automatique chaque nuit</label>
-      <div><label class="small muted">Heure (${esc(st.fuseau)})</label><input type="time" id="maj-heure" value="${esc(r.heure)}"></div>
+      <div><label class="small muted">Exécution</label><div><b>Chaque jour à ${esc(st.reglages.heure)}</b> <span class="small muted">(${esc(st.fuseau)}, non désactivable)</span></div></div>
       <div><label class="small muted">Mode</label><select id="maj-mode"><option value="apis" ${r.mode === "apis" ? "selected" : ""}>API publiques (directement)</option><option value="pack" ${r.mode === "pack" ? "selected" : ""}>Packs d'un serveur FricheScore central</option></select></div>
       <div style="grid-column:1 / 3"><label class="small muted">Départements couverts entièrement (toutes leurs communes), séparés par des virgules</label><input type="text" id="maj-deps" value="${esc(r.departements.join(", "))}" placeholder="ex. 59, 62"></div>
       <div id="maj-url-box"><label class="small muted">Adresse du serveur central</label><input type="text" id="maj-url" value="${esc(r.pack_url)}" placeholder="https://frichescore.mon-organisme.fr"></div>
@@ -1726,8 +1778,8 @@ async function renderMaj() {
     </div>
     <p class="hint">${r.mode === "apis" ? "Sont mises à jour : les communes portant déjà des friches Cartofriches, toutes les communes des départements listés, et les indicateurs des friches importées par CSV. Comptez plusieurs heures pour un département entier la première nuit." : "Le pack de chaque département listé est téléchargé puis importé en quelques secondes."}</p>
     <div class="row" style="margin-top:8px;justify-content:flex-start"><button class="btn" id="maj-save" style="flex:0;white-space:nowrap">Enregistrer</button>
-      <button class="btn sec" id="maj-run" style="flex:0;white-space:nowrap" ${st.en_cours ? "disabled" : ""}>${st.en_cours ? "Mise à jour en cours…" : "Lancer maintenant"}</button>
-      <span class="small muted" style="align-self:center">${st.prochaine ? `Prochaine exécution : ${esc(st.prochaine.slice(0, 16).replace("T", " à "))}` : "Mise à jour automatique désactivée"}</span></div>
+      <button class="btn sec" id="maj-run" style="flex:0;white-space:nowrap" ${st.en_cours ? "disabled" : ""}>${st.en_cours ? "Mise à jour en cours…" : "Relancer maintenant (exploitation)"}</button>
+      <span class="small muted" style="align-self:center">${st.prochaine ? `Prochaine exécution : ${esc(st.prochaine.slice(0, 16).replace("T", " à "))}` : ""}</span></div>
     <div id="maj-out" class="small" style="margin-top:6px"></div>
     <h4 style="margin-top:14px">Journal des mises à jour</h4>
     ${st.journal.length ? `<table class="fv" style="margin-top:4px"><thead><tr><th>Début</th><th>Déclencheur</th><th>État</th><th>Durée</th><th>Résumé</th><th></th></tr></thead><tbody>
@@ -1747,7 +1799,7 @@ async function renderMaj() {
   const deps = (v) => v.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
   $("#maj-save").onclick = async () => {
     try {
-      await api("/api/maj", { actif: $("#maj-actif").checked, heure: $("#maj-heure").value, mode: $("#maj-mode").value, departements: deps($("#maj-deps").value),
+      await api("/api/maj", { mode: $("#maj-mode").value, departements: deps($("#maj-deps").value),
         pack_url: $("#maj-url").value, rafraichir_fichiers: $("#maj-refresh").checked, publier_packs: $("#maj-pub").checked, signaux_bodacc: $("#maj-bodacc").checked }, "PUT");
       toast("Réglages de mise à jour enregistrés."); renderMaj();
     } catch (e) { $("#maj-out").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }

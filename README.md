@@ -189,8 +189,18 @@ dans [`app/scoring/usages.py`](app/scoring/usages.py).
 
 ### Mise à jour automatique et packs de données
 
-**Données → Mise à jour automatique et packs de données.** Chaque nuit (heure réglable, 3 h par défaut, fuseau
-Europe/Paris), le serveur remet la base à jour pour que personne n'attende les API publiques :
+**Chaque jour à 2 h (fuseau Europe/Paris), sans action de l'utilisateur et sans possibilité de la désactiver**, le
+serveur remet toute la base à jour : à l'ouverture de l'outil, les données sont fraîches. Si le serveur était arrêté à
+2 h, la mise à jour est rattrapée dès son redémarrage. L'heure se change côté exploitation seulement
+(`FRICHESCORE_MAJ_HEURE=02:00`). Un fichier CSV importé est enrichi automatiquement dans la foulée (indicateurs
+communaux et de site), sans bouton à cliquer.
+
+**Fraîcheur des données** (bouton coloré en haut de l'écran, visible par tous les utilisateurs) : statut de la dernière
+mise à jour (à jour, avec réserves, en cours, en échec, en retard de plus de 30 h), détail de chaque étape (Cartofriches,
+Géorisques, DVF, indicateurs communaux, indicateurs de site, BODACC) avec ses messages, prochaine exécution, dernière
+sauvegarde et date des données de chaque source. API : `GET /api/fraicheur`.
+
+Deux modes de mise à jour (réglage d'exploitation, **Données → Mise à jour automatique et packs de données**) :
 
 - **mode API publiques** : réinterroge Cartofriches, Géorisques, DVF et les indicateurs communaux et de site pour les
   communes portant déjà des friches Cartofriches et pour **toutes les communes des départements listés** (comptez

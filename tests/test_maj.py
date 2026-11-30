@@ -131,3 +131,62 @@ def test_publication_et_mode_pack(c, monkeypatch):
     assert res["packs"]["59"]["friches_nouvelles"] >= 1 and "cf-pub" in db.friche_origins()
     assert len(res["erreurs"]) == 1 and "62" in res["erreurs"][0]
     assert db.maj_list(1)[0]["etat"] == "termine_avec_erreurs"
+
+
+# ------------------------------------------------------------- mise à jour quotidienne obligatoire et fraîcheur
+def test_mise_a_jour_quotidienne_non_desactivable():
+    db.setting_set("maj_auto", {**maj.DEFAUT, "actif": False, "heure": "05:30"})
+    r = maj.reglages()
+    assert r["actif"] is True and r["heure"] == maj.HEURE == "02:00"
+    db.setting_set("maj_auto", maj.DEFAUT)
+
+
+def test_etapes_classent_les_messages_par_source():
+    res = {"mode": "apis", "communes": 3, "communes_interrogees": 3, "importees": 12,
+           "erreurs": ["59350 : Géorisques — ReadTimeout", "LOVAC : fichier indisponible", "message inconnu"],
+           "bodacc": {"sirens": 4, "annonces": 2, "nouveaux": 1}}
+    et = {e["cle"]: e for e in maj._etapes(res)}
+    assert et["cartofriches"]["etat"] == "ok" and "12 friche(s)" in et["cartofriches"]["detail"]
+    assert et["georisques"]["etat"] == "partiel" and et["georisques"]["nb_erreurs"] == 1
+    assert et["communes"]["etat"] == "partiel"
+    assert et["bodacc"]["detail"].startswith("4 SIREN")
+    assert et["autres"]["erreurs"] == ["message inconnu"]
+
+
+def test_fraicheur_statuts(c):
+    with db.conn() as cx:
+        cx.execute("DELETE FROM maj_journal")
+    assert c.get("/api/fraicheur").json()["statut"] == "jamais"
+    mid = db.maj_start("nuit")
+    db.maj_end(mid, "termine", {"mode": "apis", "communes": 1, "importees": 2, "erreurs": [], "duree_s": 60})
+    f = c.get("/api/fraicheur").json()
+    assert f["statut"] == "a_jour" and f["derniere"]["etapes"][0]["cle"] == "cartofriches"
+    assert f["prochaine"] and f["heure"] == "02:00" and f["sources"]
+    with db.conn() as cx:  # dernière réussite vieille de trois jours : en retard
+        cx.execute("UPDATE maj_journal SET fin = '2020-01-01T02:30:00' WHERE id = ?", (mid,))
+    assert c.get("/api/fraicheur").json()["statut"] == "en_retard"
+    with db.conn() as cx:
+        cx.execute("DELETE FROM maj_journal")
+
+
+def test_rattrapage_si_serveur_arrete_a_l_heure_prevue():
+    r = maj.reglages()
+    assert maj.doit_lancer(r, datetime(2026, 12, 1, 10, 0), "2026-11-30")
+    assert not maj.doit_lancer(r, datetime(2026, 12, 1, 1, 59), "2026-11-30")
+    assert not maj.doit_lancer(r, datetime(2026, 12, 1, 10, 0), "2026-12-01")
+
+
+def test_import_csv_lance_l_enrichissement(c, monkeypatch):
+    vus = []
+    monkeypatch.setenv("FRICHESCORE_ENRICHIR_IMPORT", "1")
+    monkeypatch.setattr(service, "enrich_import", lambda slug, prog=None: vus.append(slug) or {"communes": 0, "sites": 0, "erreurs": []})
+    csv = "id;nom;code_insee;surface_m2;basias_count\nX1;Test;59350;5000;1\n"
+    r = c.post("/api/import/csv", files={"file": ("t.csv", csv.encode(), "text/csv")}, data={"source": "csv-test"}).json()
+    assert r["importees"] == 1 and r["enrichissement"]["id"]
+    import time
+    for _ in range(50):
+        if vus:
+            break
+        time.sleep(0.05)
+    assert vus == ["import:csv-test"]
+    db.delete_origin("import:csv-test")

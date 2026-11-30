@@ -33,7 +33,8 @@ PACK_FORMAT = "frichescore-pack"
 PACK_VERSION = 1
 MAX_PACK_BYTES = 300 * 1024 * 1024
 
-DEFAUT = {"actif": False, "heure": "03:00", "mode": "apis", "departements": [], "rafraichir_fichiers": True,
+HEURE = os.environ.get("FRICHESCORE_MAJ_HEURE", "02:00")  # heure de la mise à jour quotidienne (fuseau FRICHESCORE_FUSEAU)
+DEFAUT = {"actif": True, "heure": HEURE, "mode": "apis", "departements": [], "rafraichir_fichiers": True,
           "pack_url": "", "publier_packs": False, "signaux_bodacc": True}
 
 
@@ -57,7 +58,8 @@ def norm_dep(d: str) -> str:
 
 
 def reglages() -> dict:
-    return {**DEFAUT, **(db.setting_get("maj_auto") or {})}
+    # la mise à jour quotidienne n'est pas désactivable : les données sont à jour à l'ouverture de l'outil
+    return {**DEFAUT, **(db.setting_get("maj_auto") or {}), "actif": True, "heure": HEURE}
 
 
 def enregistrer(data: dict) -> dict:
@@ -116,6 +118,141 @@ def etat() -> dict:
     job = running(LIBELLE)
     return {"reglages": r, "prochaine": prochaine_execution(r), "en_cours": job["id"] if job else None,
             "journal": db.maj_list(), "packs_publies": packs_publies(), "fuseau": str(_tz() or "heure du serveur")}
+
+
+# ------------------------------------------------------------------ étapes et fraîcheur
+ETAPES = [  # (clé, libellé, mots qui rattachent un message d'erreur à l'étape)
+    ("cartofriches", "Inventaire des friches (Cartofriches)", ("cartofriches", "département", "pack")),
+    ("georisques", "Pollution et risques (Géorisques)", ("géorisques", "georisques", "basol", "basias", "icpe", "sis")),
+    ("dvf", "Prix et transactions (DVF)", ("dvf",)),
+    ("communes", "Indicateurs communaux (INSEE, LOVAC, SITADEL, zonage, ENAF)",
+     ("commune", "lovac", "sitadel", "zonage", "enaf", "api géo", "insee", "bpe", "data.gouv")),
+    ("sites", "Indicateurs de site (gare, transports, ensoleillement, PLU)",
+     ("gare", "sncf", "overpass", "openstreetmap", "pvgis", "gpu", "plu", "zone humide", "zones humides", "adresse")),
+    ("bodacc", "Signaux BODACC (entreprises propriétaires)", ("bodacc",)),
+]
+
+
+def _etapes(res: dict) -> list[dict]:
+    erreurs = list(res.get("erreurs") or [])
+    par = {k: [] for k, _, _ in ETAPES}
+    autres = []
+    for e in erreurs:
+        low = e.lower()
+        for k, _, mots in ETAPES:
+            if any(m in low for m in mots):
+                par[k].append(e)
+                break
+        else:
+            autres.append(e)
+    out = []
+    for k, lbl, _ in ETAPES:
+        if k == "bodacc" and "bodacc" not in res:
+            continue
+        err = par[k]
+        detail = ""
+        if k == "cartofriches":
+            detail = (f"{res.get('communes_interrogees', res.get('communes', 0))} commune(s) interrogée(s), "
+                      f"{res.get('importees', 0)} friche(s) à jour") if res.get("mode") != "pack" else \
+                f"{len(res.get('packs') or {})} pack(s) importé(s)"
+        elif k == "bodacc":
+            b = res["bodacc"]
+            detail = f"{b.get('sirens', 0)} SIREN suivis, {b.get('nouveaux', 0)} nouvelle(s) annonce(s)"
+        out.append({"cle": k, "libelle": lbl, "etat": "partiel" if err else "ok", "detail": detail,
+                    "erreurs": err[:8], "nb_erreurs": len(err)})
+    if autres:
+        out.append({"cle": "autres", "libelle": "Autres messages", "etat": "partiel", "detail": "", "erreurs": autres[:8],
+                    "nb_erreurs": len(autres)})
+    return out
+
+
+SOURCES = [  # (mot dans le libellé de provenance, famille affichée, rafraîchie chaque nuit)
+    ("démo", "Données de démonstration", False), ("terrain", "Saisies terrain", False),
+    ("hypothèse", "Hypothèses de contre-expertise", False), ("cartofriches", "Cartofriches (Cerema)", True),
+    ("géorisques", "Géorisques", True), ("georisques", "Géorisques", True), ("dvf", "DVF (valeurs foncières)", True),
+    ("lovac", "LOVAC (vacance)", True), ("sitadel", "SITADEL (permis)", True), ("zonage", "Zonage ABC", True),
+    ("enaf", "Consommation d'espaces (Cerema)", True), ("consommation", "Consommation d'espaces (Cerema)", True),
+    ("api géo", "API Géo (population, mairie)", True), ("bpe", "Équipements (BPE INSEE)", True),
+    ("équipements", "Équipements (BPE INSEE)", True), ("gpu", "PLU (Géoportail de l'urbanisme)", True),
+    ("urbanisme", "PLU (Géoportail de l'urbanisme)", True), ("sncf", "Gares (SNCF)", True),
+    ("openstreetmap", "Transports (OpenStreetMap)", True), ("overpass", "Transports (OpenStreetMap)", True),
+    ("pvgis", "Ensoleillement (PVGIS)", True), ("zones humides", "Zones humides", True),
+    ("calcul", "Calculs dérivés", True), ("ia", "Extraction de documents (IA)", False),
+]
+
+
+def _famille(source: str) -> tuple[str, bool]:
+    low = (source or "").lower()
+    for mot, lbl, nuit in SOURCES:
+        if mot in low:
+            return lbl, nuit
+    if low.startswith("import") or "csv" in low:
+        return f"Import : {source.split(':', 1)[-1].strip() or 'CSV'}", False
+    return (source or "Source non précisée")[:60], False
+
+
+_FRAICHEUR_CACHE: dict = {}
+
+
+def _age_heures(iso: str | None, now: datetime) -> float:
+    if not iso:
+        return float("inf")
+    try:
+        t = datetime.fromisoformat(iso)
+    except ValueError:
+        return float("inf")
+    if t.tzinfo is None and now.tzinfo is not None:
+        t = t.replace(tzinfo=now.tzinfo)
+    elif t.tzinfo is not None and now.tzinfo is None:
+        t = t.replace(tzinfo=None)
+    return (now - t).total_seconds() / 3600
+
+
+def fraicheur() -> dict:
+    """Un seul endroit pour savoir si les données sont à jour : dernière mise à jour quotidienne (statut de chaque
+    étape), prochaine exécution, dernière sauvegarde et date des données de chaque source du périmètre."""
+    from . import sauvegarde
+    r = reglages()
+    job = running(LIBELLE)
+    journal = db.maj_list(10)
+    derniere = next((j for j in journal if j["fin"]), None)
+    reussie = next((j for j in journal if j["fin"] and j["etat"] in ("termine", "termine_avec_erreurs")), None)
+    cle = (tenant.org(), derniere["id"] if derniere else None, len(db.friche_origins()))
+    sources = _FRAICHEUR_CACHE.get(cle)
+    if sources is None:
+        fam: dict[str, dict] = {}
+        for rec in db.load_sites({"type": "tout"}).values():
+            for k, p in rec.prov.items():
+                if k.startswith("_"):
+                    continue
+                lbl, nuit = _famille(p.source)
+                f = fam.setdefault(lbl, {"source": lbl, "valeurs": 0, "date_donnees": None, "quotidienne": nuit})
+                f["valeurs"] += 1
+                if p.date and (f["date_donnees"] is None or str(p.date) > f["date_donnees"]):
+                    f["date_donnees"] = str(p.date)[:10]
+        sources = sorted(fam.values(), key=lambda x: (not x["quotidienne"], -x["valeurs"]))
+        _FRAICHEUR_CACHE.clear()
+        _FRAICHEUR_CACHE[cle] = sources
+    res = (derniere or {}).get("resume") or {}
+    now = maintenant()
+    statut = "jamais"
+    if job:
+        statut = "en_cours"
+    elif derniere:
+        statut = {"termine": "a_jour", "termine_avec_erreurs": "partiel"}.get(derniere["etat"], "echec")
+        if _age_heures(reussie["fin"] if reussie else None, now) > 30:
+            statut = "en_retard"  # aucune mise à jour réussie depuis plus d'une journée
+    sauv = sauvegarde.liste()
+    return {"statut": statut, "heure": HEURE, "fuseau": str(_tz() or "heure du serveur"),
+            "prochaine": prochaine_execution(r), "en_cours": bool(job),
+            "derniere": {"debut": derniere["debut"], "fin": derniere["fin"], "etat": derniere["etat"],
+                         "declencheur": derniere["declencheur"], "duree_s": res.get("duree_s"),
+                         "etapes": res.get("etapes") or _etapes(res),
+                         "nb_nouvelles": res.get("nb_nouvelles", 0), "nb_scores_modifies": res.get("nb_scores_modifies", 0),
+                         "signaux_nouveaux": res.get("signaux_nouveaux", 0)} if derniere else None,
+            "derniere_reussie": reussie["fin"] if reussie else None,
+            "sauvegarde": sauv[0] if sauv else None,
+            "sources": sources[:16]}
 
 
 # ------------------------------------------------------------------ instantané des scores
@@ -186,6 +323,7 @@ def executer(progress=None, declencheur: str = "manuel", reglages_: dict | None 
             res["packs_publies"] = publier_packs()
         res.update(_ecarts(avant, _instantane()))
         res["duree_s"] = round(time.time() - t0)
+        res["etapes"] = _etapes(res)
         res["erreurs"] = res.get("erreurs", [])[:40]
         etat_ = "termine_avec_erreurs" if res["erreurs"] else "termine"
         db.maj_end(mid, etat_, res)
@@ -371,7 +509,8 @@ def lancer(declencheur: str = "manuel") -> dict:
     if job:
         return job
     r = reglages()
-    return start_job(lambda p: executer(p, declencheur, r), f"{LIBELLE} {'automatique' if declencheur == 'nuit' else 'manuelle'}")
+    lib = {"nuit": "quotidienne", "rattrapage": "quotidienne (rattrapage)"}.get(declencheur, "manuelle")
+    return start_job(lambda p: executer(p, declencheur, r), f"{LIBELLE} {lib}")
 
 
 _started = False
@@ -411,8 +550,11 @@ def demarrer_planificateur(intervalle: float = 30.0) -> bool:
                     db.setting_set("sauvegarde_derniere", now.date().isoformat())
                     sauvegarde.sauvegarder()
                 if doit_lancer(reglages(), now, db.setting_get("maj_derniere_auto")) and not running(LIBELLE):
+                    # après l'heure prévue sans exécution ce jour-là (serveur arrêté à 2 h) : rattrapage immédiat
+                    h, m = map(int, HEURE.split(":"))
+                    retard = (now.hour * 60 + now.minute) - (h * 60 + m) > 30
                     db.setting_set("maj_derniere_auto", now.date().isoformat())
-                    lancer("nuit")
+                    lancer("rattrapage" if retard else "nuit")
             except Exception:  # noqa: BLE001 — le planificateur ne doit jamais s'arrêter
                 pass
             time.sleep(intervalle)

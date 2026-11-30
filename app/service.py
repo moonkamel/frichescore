@@ -431,7 +431,21 @@ def import_csv(text: str, origine_label: str, default_date: str | None, dry_run:
         report["importees"] += 1
     if dry_run:
         report["importables"] = report.pop("importees")
+    report["origine"] = slug
     return report
+
+
+def enrich_import(slug: str, progress=None) -> dict:
+    """Après un import CSV : indicateurs communaux puis indicateurs de site des friches importées, sans clic."""
+    ids = [sid for sid, o in db.friche_origins().items() if o == slug]
+    if not ids:
+        return {"sites": 0, "communes": 0, "erreurs": []}
+    sites = db.load_sites({"type": "ids", "values": ids})
+    codes = sorted({r.get("code_insee") for r in sites.values()} - {None})
+    rc = enrich_communes(codes, progress) if codes else {"communes": 0, "erreurs": []}
+    rs = enrich_sites(ids, True, progress)
+    return {"communes": rc.get("communes", 0), "sites": rs.get("sites", 0),
+            "indicateurs": rs.get("indicateurs", {}), "erreurs": (rc.get("erreurs") or []) + (rs.get("erreurs") or [])}
 
 
 def csv_template() -> str:
