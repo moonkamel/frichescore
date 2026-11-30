@@ -160,7 +160,8 @@ function showLogin(msg) {
     <label class="small muted" style="margin-top:8px;display:block">Mot de passe</label><input type="password" id="lg-pw" autocomplete="current-password" required>
     <div id="lg-err" class="small delta-neg" style="min-height:18px;margin-top:6px"></div>
     <button class="btn" type="submit" style="width:100%;margin-top:4px">Se connecter</button>
-    <p class="small muted" style="margin-top:12px">Mot de passe oublié ou nouveau collaborateur : contactez l'administrateur de votre organisme.</p></form></div>`;
+    <p class="small muted" style="margin-top:12px">Mot de passe oublié ou nouveau collaborateur : contactez l'administrateur de votre organisme.</p></form>
+    <div class="login-side">FricheScore — priorisation des friches industrielles · <a href="/" style="color:#b9cac8">Présentation</a></div></div>`;
   $("#login-form").onsubmit = async (e) => {
     e.preventDefault();
     try { await api("/api/auth/connexion", { email: $("#lg-email").value, mot_de_passe: $("#lg-pw").value }); location.reload(); }
@@ -258,6 +259,7 @@ function setTab(t) {
   render();
 }
 function render() {
+  const m = $("#main"); m.classList.remove("anim"); void m.offsetWidth; m.classList.add("anim");
   const f = { classement: renderClassement, contre: renderContre, couts: renderCouts, zan: renderZan, jumeau: renderJumeau, portfolio: renderPortfolio, signaux: renderSignaux, comptes: renderComptes, donnees: renderDonnees, parametres: renderParametres }[S.tab];
   f();
 }

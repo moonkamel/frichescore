@@ -234,3 +234,87 @@ tr.muted td { opacity: .62; }
 .login-card input { width: 100%; }
 .user-pop { position: fixed; top: 58px; right: 16px; z-index: 60; width: 300px; background: #fff; border: 1px solid var(--line, #e2e4dc); border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
 .user-pop input { width: 100%; }
+
+/* ======================================================================
+   Finition visuelle 2026 : même identité que la page d'accueil
+   (en-tête sombre, police de titres, transitions, tiroir animé, écran de connexion)
+   ====================================================================== */
+@font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url(/site/fonts/space-grotesk-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 700; font-display: swap; src: url(/site/fonts/space-grotesk-latin-700-normal.woff2) format("woff2"); }
+:root { --display: "Space Grotesk", Inter, system-ui, sans-serif; --ease: cubic-bezier(.2,.7,.2,1); --radius: 12px;
+  --shadow: 0 1px 2px rgba(10, 30, 35, .05), 0 8px 24px -12px rgba(10, 30, 35, .14); --glow: #3fe0a8; }
+h2, .d-head h2, .kpi b, .big { font-family: var(--display); letter-spacing: -.015em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+/* en-tête */
+.top { background: linear-gradient(90deg, #08141a 0%, #0f222a 60%, #12302f 100%); border-bottom: 1px solid rgba(255,255,255,.06); padding: 8px 18px; gap: 14px; }
+.brand strong { font-family: var(--display); font-size: 17px; }
+.logo { background: linear-gradient(135deg, #2bb889, #1f6f5c); box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+.logo::after { box-shadow: 0 0 8px #f2b134; }
+#tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+#tabs::-webkit-scrollbar { display: none; }
+#tabs button { position: relative; padding: 8px 10px; font-size: 13.5px; transition: color .2s, background .2s; }
+#tabs button.on { background: rgba(63,224,168,.10); color: #fff; }
+#tabs button.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; border-radius: 2px; background: var(--glow); box-shadow: 0 0 10px var(--glow); }
+.top .btn { border-radius: 9px; }
+.top .btn:not(.ghost) { background: #3fe0a8; border-color: #3fe0a8; color: #04251a; }
+.top .btn.ghost { border-color: rgba(255,255,255,.16); }
+.tab-badge { background: #f2b134; color: #1d2a33; }
+
+/* cartes, indicateurs, tableaux */
+.card { border-radius: var(--radius); transition: box-shadow .25s var(--ease), border-color .25s; }
+.kpi { border-radius: 11px; box-shadow: var(--shadow); transition: transform .25s var(--ease); }
+.kpi:hover { transform: translateY(-2px); }
+.kpi b { font-size: 22px; }
+tr.click td { transition: background .15s; }
+tr.click:hover td { background: #f1f7f4; }
+tr.click:hover td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.btn { border-radius: 9px; transition: transform .15s var(--ease), filter .2s; }
+.btn:active { transform: scale(.98); }
+.seg button { transition: background .2s, color .2s, border-color .2s; }
+
+/* apparition des contenus au changement d'onglet */
+@keyframes fs-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+#main.anim > * { animation: fs-in .45s var(--ease) both; }
+#main.anim > *:nth-child(2) { animation-delay: .04s; } #main.anim > *:nth-child(3) { animation-delay: .08s; } #main.anim > *:nth-child(n+4) { animation-delay: .12s; }
+
+/* chargement : barre lumineuse au lieu d'un simple texte */
+.loading { position: relative; overflow: hidden; }
+.loading::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: fs-load 1.2s linear infinite; }
+@keyframes fs-load { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+/* tiroir de fiche : glisse depuis la droite */
+.drawer:not([hidden]) .drawer-bg { animation: fs-fade .25s ease both; backdrop-filter: blur(2px); }
+.drawer:not([hidden]) .drawer-panel { animation: fs-slide .38s var(--ease) both; box-shadow: -20px 0 60px rgba(8,20,26,.25); }
+@keyframes fs-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fs-slide { from { transform: translateX(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+.d-head { backdrop-filter: blur(8px); background: rgba(255,255,255,.94); }
+.utabs button { transition: background .2s, color .2s, transform .15s; }
+.big { font-weight: 700; }
+
+/* notifications */
+.toast { border-radius: 11px; background: #0f222a; border: 1px solid rgba(63,224,168,.3); box-shadow: 0 16px 40px -12px rgba(0,0,0,.5); animation: fs-toast .3s var(--ease) both; }
+@keyframes fs-toast { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* écran de connexion */
+.login-wrap { position: relative; overflow: hidden; background: #08141a; isolation: isolate; }
+.login-wrap::before { content: ""; position: absolute; inset: -20%; z-index: -2;
+  background: radial-gradient(40% 40% at 30% 30%, rgba(63,224,168,.22), transparent 70%), radial-gradient(35% 35% at 75% 70%, rgba(242,177,52,.14), transparent 70%), radial-gradient(45% 45% at 70% 20%, rgba(31,111,92,.35), transparent 70%);
+  animation: fs-aurora 18s ease-in-out infinite alternate; }
+.login-wrap::after { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .5;
+  background-image: linear-gradient(rgba(63,224,168,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(63,224,168,.08) 1px, transparent 1px);
+  background-size: 44px 44px; mask-image: radial-gradient(70% 60% at 50% 50%, #000 30%, transparent 80%); -webkit-mask-image: radial-gradient(70% 60% at 50% 50%, #000 30%, transparent 80%); }
+@keyframes fs-aurora { from { transform: translate(-3%, -2%) rotate(0deg); } to { transform: translate(3%, 2%) rotate(8deg); } }
+.login-card { border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.97); border-radius: 18px; padding: 30px; box-shadow: 0 40px 90px -30px rgba(0,0,0,.8), 0 0 0 1px rgba(63,224,168,.1); animation: fs-in .6s var(--ease) both; max-width: 400px; }
+.login-card .brand strong { font-family: var(--display); font-size: 22px; }
+.login-card input { padding: 11px 12px; border-radius: 10px; min-height: 44px; }
+.login-card .btn { padding: 12px; border-radius: 11px; font-size: 15px; min-height: 46px; background: #1f6f5c; }
+.login-side { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); color: #8fa4a6; font-size: 12.5px; text-align: center; width: 90%; }
+.user-pop { border-radius: 14px; animation: fs-in .25s var(--ease) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+.login-card label { display: block; margin: 14px 0 6px !important; font-weight: 600; color: #3c4e55 !important; }
+.login-card input { border: 1px solid #d3dad2; background: #fff; outline: none; }
+.login-card input:focus-visible, .login-card input:focus { border-color: #1f9e76; box-shadow: 0 0 0 3px rgba(63,224,168,.25); outline: none; }
