@@ -207,6 +207,13 @@ async function boot() {
   $("#drawer").addEventListener("click", (e) => { if (e.target.dataset.close !== undefined) closeDrawer(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
   renderSide();
+  // panneau latéral repliable (mémorisé sur ce navigateur)
+  const lay = document.querySelector(".layout"), tg = document.createElement("button");
+  tg.className = "side-toggle"; tg.type = "button";
+  const setSide = (closed) => { lay.classList.toggle("side-closed", closed); tg.textContent = closed ? "›" : "‹"; tg.setAttribute("aria-label", closed ? "Afficher le panneau des réglages" : "Masquer le panneau des réglages"); };
+  let closed = false; try { closed = localStorage.getItem("fs-side") === "1"; } catch (e) { /* noop */ }
+  setSide(closed); lay.appendChild(tg);
+  tg.onclick = () => { closed = !closed; setSide(closed); try { localStorage.setItem("fs-side", closed ? "1" : "0"); } catch (e) { /* noop */ } };
   await loadSites();
   setTab(location.hash.slice(1) || "classement");
   $("#btn-jobs").onclick = () => setTab("donnees");
@@ -416,48 +423,84 @@ async function renderVue3d() {
 }
 
 /* ------------------------------------------------------------ classement */
+function scoreRing(v, blocked, size = 46) {
+  const r = 18, c = 2 * Math.PI * r, p = Math.max(0, Math.min(100, v)) / 100;
+  const col = blocked ? "var(--bad)" : colorFor(v);
+  return `<span class="ring" style="width:${size}px;height:${size}px"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="${r}" class="rb"/><circle cx="22" cy="22" r="${r}" class="rf" style="stroke:${col};stroke-dasharray:${c.toFixed(1)};stroke-dashoffset:${(c * (1 - p)).toFixed(1)}"/></svg><b style="color:${col}">${fmt(v)}</b></span>`;
+}
+function dimsSpark(dims) {
+  return `<div class="spark" role="img" aria-label="${DIMS.filter((k) => k !== "d5" || S.d5).map((k) => `${S.meta.dimensions[k]} ${fmt(dims[k])}`).join(", ")}">${DIMS.map((k) => {
+    if (k === "d5" && !S.d5) return "";
+    const v = dims[k], inv = k === "d3", shown = inv ? 100 - v : v;
+    return `<span title="${esc(S.meta.dimensions[k])} : ${fmt(v)}${inv ? " (pénalise)" : ""}"><i style="height:${Math.max(6, shown)}%;background:${colorFor(v, inv)}"></i><em>${DSHORT[k].slice(0, 3)}</em></span>`;
+  }).join("")}</div>`;
+}
+const CONF_LBL = (c) => (c >= 0.8 ? ["élevée", "hi"] : c >= 0.6 ? ["moyenne", "mid"] : ["faible", "lo"]);
 function renderClassement() {
   const { rows, all, nonEval } = ranking();
   const total = S.sites.length;
   const top = rows.slice(0, 200);
-  const usageLbl = S.usage ? S.meta.usages[S.usage] : "meilleur usage par site";
   const avgConf = rows.length ? rows.reduce((a, r) => a + r.g.confiance, 0) / rows.length : 0;
+  const best = rows[0];
+  const maxCost = Math.max(1, ...top.map((r) => r.ur.cout.m2_haut));
   const scrollY = window.scrollY;
+  const dense = S.dense ?? (S.dense = (() => { try { return localStorage.getItem("fs-dense") === "1"; } catch (e) { return false; } })());
+  const f = S.filters;
+  const active = [];
+  if (f.q) active.push(["q", `« ${f.q} »`]);
+  if (f.useFilter) active.push(["use", `${S.meta.usages[f.useFilter]} > ${f.useMin}`]);
+  if (+f.minConf) active.push(["conf", `confiance ${+f.minConf >= 0.8 ? "élevée" : "≥ moyenne"}`]);
+  if (f.maxCost !== "") active.push(["cost", `≤ ${f.maxCost} €/m²`]);
+  if (!f.noBlock) active.push(["block", "usages rédhibitoires visibles"]);
   $("#main").innerHTML = `
-  <div class="section-head">
-    <div><h2>Classement des friches — ${esc(perimeterLabel())}</h2>
-    <p>Usage : <b>${esc(usageLbl)}</b>. Chaque ligne affiche le FricheScore, ses cinq notes et les trois facteurs qui ont le plus pesé. Cliquez sur une friche pour la fiche complète, la fiche de vie de la donnée et la contestation d'une hypothèse.</p></div>
-    <div class="kpis">
-      <div class="kpi"><b>${total}</b><span>friches dans le périmètre</span></div>
-      <div class="kpi"><b>${all.length}</b><span>évaluables</span></div>
-      <div class="kpi"><b>${rows.length}</b><span>après filtres</span></div>
-      <div class="kpi"><b>${nonEval.length}</b><span>non évaluables</span></div>
-      <div class="kpi"><b>${fmt(avgConf, 2)}</b><span>confiance moyenne</span></div>
+  <header class="ws-head">
+    <div>
+      <div class="crumb"><span class="dot"></span>${esc(perimeterLabel())}<span class="sep">/</span>${S.usage ? esc(S.meta.usages[S.usage]) : "meilleur usage par site"}</div>
+      <h2>Classement des friches</h2>
     </div>
+    <div class="stats-strip" role="list">
+      <div role="listitem"><b>${rows.length}</b><span>affichées${rows.length !== all.length ? ` sur ${all.length}` : ""}</span></div>
+      <div role="listitem"><b>${best ? fmt(best.g.global) : "—"}</b><span>meilleur score</span></div>
+      <div role="listitem"><b>${fmt(avgConf, 2)}</b><span>confiance moyenne</span></div>
+      <div role="listitem" class="${nonEval.length ? "warn" : ""}"><b>${nonEval.length}</b><span>non évaluables</span></div>
+    </div>
+  </header>
+  <div class="toolbar">
+    <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input type="search" id="q" placeholder="Rechercher un site, une commune, un EPCI…" value="${esc(f.q)}" aria-label="Rechercher"><kbd>/</kbd></label>
+    <div class="usage-seg" role="radiogroup" aria-label="Usage">
+      <button role="radio" aria-checked="${!S.usage}" data-us="">Tous</button>
+      ${Object.entries(S.meta.usages).map(([k, l]) => `<button role="radio" aria-checked="${S.usage === k}" data-us="${k}">${esc(l.replace(" / logistique", "").replace(" au sol", ""))}</button>`).join("")}
+    </div>
+    <span class="spacer"></span>
+    <button class="icon-btn" id="dense" aria-pressed="${dense}" title="Affichage ${dense ? "aéré" : "compact"}">${dense ? "☰ Compact" : "☷ Aéré"}</button>
   </div>
-  <div class="pill-filter">
-    <input type="text" id="q" placeholder="Rechercher un site, une commune…" value="${esc(S.filters.q)}">
-    ${S.compare.length ? `<span class="chip ok">${S.compare.length} site(s) sélectionné(s) pour comparaison</span><button class="btn sm" id="go-cmp" ${S.compare.length !== 2 ? "disabled" : ""}>Comparer</button><button class="btn sm sec" id="clr-cmp">Vider</button>` : `<span class="muted small">Cochez deux friches pour les comparer côte à côte.</span>`}
+  ${active.length || S.compare.length ? `<div class="chips-row">
+    ${active.map(([k, l]) => `<button class="fchip" data-rm="${k}" aria-label="Retirer le filtre ${esc(l)}">${esc(l)}<span aria-hidden="true">×</span></button>`).join("")}
+    ${S.compare.length ? `<span class="cmp-bar">${S.compare.length}/2 sélectionnée(s) pour comparaison <button class="btn sm" id="go-cmp" ${S.compare.length !== 2 ? "disabled" : ""}>Comparer</button><button class="btn sm sec" id="clr-cmp">Vider</button></span>` : ""}
+  </div>` : ""}
+  <div class="rank-list ${dense ? "dense" : ""}" role="list" aria-label="Classement">
+    <div class="rl-head" aria-hidden="true"><span></span><span>#</span><span>Friche</span><span>Score</span><span>Profil</span><span>Facteur déterminant</span><span>Remise en état</span><span>Délai</span><span></span></div>
+    ${top.map((r, i) => {
+      const [cl, cc] = CONF_LBL(r.g.confiance);
+      const d = r.g.drivers[0];
+      const inCmp = !!S.compare.find((c) => c.id === r.site.id);
+      return `<div class="rl-row ${i < 3 ? "podium" : ""} ${r.g.bloque ? "blocked" : ""}" role="listitem" tabindex="0" data-id="${esc(r.site.id)}" data-u="${r.usage}" style="--i:${Math.min(i, 20)}">
+      <span class="sel"><input type="checkbox" class="cmp" data-id="${esc(r.site.id)}" data-u="${r.usage}" ${inCmp ? "checked" : ""} aria-label="Comparer ${esc(r.site.nom)}"></span>
+      <span class="rk">${r.rang}</span>
+      <span class="who"><b>${esc(r.site.nom || r.site.id)}</b><small>${esc(r.site.commune || "")} · ${fmt((r.site.surface_m2 || 0) / 10000, 1)} ha${r.site.type_friche ? " · " + esc(r.site.type_friche) : ""}</small>
+        <span class="tags"><span class="tag us">${esc(S.meta.usages[r.usage])}</span>${r.ur.elig.length ? `<span class="tag fin">${r.ur.elig.length} financement${r.ur.elig.length > 1 ? "s" : ""}</span>` : ""}${siteBadges(r.site)}</span></span>
+      <span class="sc">${scoreRing(r.g.global, r.g.bloque)}<span class="conf ${cc}" title="Confiance ${fmt(r.g.confiance, 2)}${r.g.penalite >= 1 ? ` · brut ${fmt(r.g.brut)} − pénalité ${fmt(r.g.penalite)}` : ""}"><i></i>${cl}</span></span>
+      <span>${dimsSpark(r.ur.dims)}</span>
+      <span class="drv1">${d ? `<em class="${d.effet >= 0 ? "pos" : "neg"}">${d.effet > 0 ? "+" : ""}${fmt(d.effet, 1)}</em><span>${esc(d.label)}</span>` : "—"}${r.g.drivers.length > 1 ? `<small class="more" title="${esc(r.g.drivers.slice(1).map((x) => `${x.effet > 0 ? "+" : ""}${fmt(x.effet, 1)} ${x.label}`).join(" · "))}">+${r.g.drivers.length - 1}</small>` : ""}</span>
+      <span class="cst"><span class="cbar" title="${fmt(r.ur.cout.m2_bas)} à ${fmt(r.ur.cout.m2_haut)} €/m²"><i style="left:${(r.ur.cout.m2_bas / maxCost * 100).toFixed(1)}%;width:${Math.max(2, (r.ur.cout.m2_haut - r.ur.cout.m2_bas) / maxCost * 100).toFixed(1)}%"></i></span><small>${eur(r.ur.cout.bas)} – ${eur(r.ur.cout.haut)}</small></span>
+      <span class="dl"><b>${r.ur.delai}</b> mois</span>
+      <span class="go" aria-hidden="true">›</span>
+    </div>`;
+    }).join("") || `<div class="empty-state"><div class="es-ico">⌕</div><b>Aucune friche ne correspond</b><p>Retirez un filtre ou élargissez le périmètre.</p></div>`}
   </div>
-  <div class="card" style="padding:0;overflow:visible">
-  <table>
-    <thead><tr><th></th><th>#</th><th>Friche</th><th>Usage retenu</th><th>FricheScore</th><th>Cinq dimensions</th><th>Ce qui a le plus pesé</th><th>Remise en état</th><th>Délai</th></tr></thead>
-    <tbody>
-    ${top.map((r) => `<tr class="click" data-id="${esc(r.site.id)}" data-u="${r.usage}">
-      <td><input type="checkbox" class="cmp" data-id="${esc(r.site.id)}" data-u="${r.usage}" ${S.compare.find((c) => c.id === r.site.id) ? "checked" : ""} title="Sélectionner pour comparaison"></td>
-      <td class="rank">${r.rang}</td>
-      <td style="min-width:200px"><div class="site-name">${esc(r.site.nom)}</div><div class="site-sub">${esc(r.site.commune)} · ${fmt((r.site.surface_m2 || 0) / 10000, 1)} ha · ${esc(r.site.type_friche || "")}</div>${siteBadges(r.site)}</td>
-      <td><span class="chip">${esc(S.meta.usages[r.usage])}</span>${r.ur.elig.length ? `<div class="site-sub">${r.ur.elig.length} financement(s) potentiel(s)</div>` : ""}</td>
-      <td><div class="score ${r.g.bloque ? "blocked" : ""}" style="color:${r.g.bloque ? "" : colorFor(r.g.global)}">${fmt(r.g.global)}<small>${r.g.penalite >= 1 ? `brut ${fmt(r.g.brut)} − ${fmt(r.g.penalite)}` : "sans pénalité"}</small></div>${confDot(r.g.confiance)}${r.g.bloque ? `<div class="chip bad">rédhibitoire</div>` : ""}</td>
-      <td>${dimsMini(r.ur.dims)}</td>
-      <td>${driversHtml(r.g.drivers)}</td>
-      <td class="cost">${fmt(r.ur.cout.m2_bas)}–${fmt(r.ur.cout.m2_haut)} €/m²<div class="site-sub">${eur(r.ur.cout.bas)} à ${eur(r.ur.cout.haut)}</div><span class="chip ${r.ur.cout.risque.includes("élevé") ? "warn" : ""}">surcoût ${esc(r.ur.cout.risque)}</span></td>
-      <td class="num">~${r.ur.delai} mois</td>
-    </tr>`).join("") || `<tr><td colspan="9" class="empty">Aucune friche ne correspond aux filtres.</td></tr>`}
-    </tbody>
-  </table>
   ${rows.length > top.length ? `<div class="empty small">${rows.length - top.length} friches supplémentaires — affinez le périmètre ou les filtres, ou utilisez l'export CSV.</div>` : ""}
-  </div>
+  <p class="kbd-hint"><kbd>/</kbd> rechercher · <kbd>↑</kbd><kbd>↓</kbd> parcourir · <kbd>Entrée</kbd> ouvrir la fiche · <kbd>Espace</kbd> sélectionner pour comparer</p>
   ${nonEval.length ? `<div class="card"><details><summary>${nonEval.length} friche(s) non évaluable(s) — l'outil refuse de les scorer plutôt que de produire un score faux</summary>
     <table class="ne-list"><thead><tr><th>Réf.</th><th>Site</th><th>Commune</th><th>Données minimales manquantes</th></tr></thead><tbody>
     ${nonEval.map((s) => `<tr class="click" data-id="${esc(s.id)}"><td class="small">${esc(s.id)}</td><td>${esc(s.nom || "—")}</td><td>${esc(s.commune || "")}</td><td>${s.manquants.map((m) => `<span class="chip warn">${esc(m)}</span>`).join(" ")}</td></tr>`).join("")}
@@ -465,18 +508,37 @@ function renderClassement() {
   window.scrollTo(0, scrollY);
   const q = $("#q");
   q.oninput = () => { S.filters.q = q.value; const pos = q.selectionStart; renderClassement(); const nq = $("#q"); nq.focus(); nq.setSelectionRange(pos, pos); };
-  document.querySelectorAll("#main tr.click").forEach((tr) => tr.addEventListener("click", (e) => {
-    if (e.target.classList.contains("cmp")) return;
-    openDrawer(tr.dataset.id, tr.dataset.u || null);
+  document.querySelectorAll("[data-us]").forEach((b) => (b.onclick = () => { S.usage = b.dataset.us || null; S.cache = {}; renderSide(); renderClassement(); }));
+  $("#dense").onclick = () => { S.dense = !S.dense; try { localStorage.setItem("fs-dense", S.dense ? "1" : "0"); } catch (e) { /* noop */ } renderClassement(); };
+  document.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => {
+    const k = b.dataset.rm;
+    if (k === "q") S.filters.q = ""; if (k === "use") S.filters.useFilter = ""; if (k === "conf") S.filters.minConf = 0;
+    if (k === "cost") S.filters.maxCost = ""; if (k === "block") S.filters.noBlock = true;
+    renderSide(); renderClassement();
   }));
+  const rowsEl = [...document.querySelectorAll(".rl-row")];
+  rowsEl.forEach((el, i) => {
+    el.addEventListener("click", (e) => { if (e.target.classList.contains("cmp")) return; openDrawer(el.dataset.id, el.dataset.u || null); });
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); openDrawer(el.dataset.id, el.dataset.u || null); }
+      else if (e.key === "ArrowDown" || e.key === "j") { e.preventDefault(); (rowsEl[i + 1] || el).focus(); }
+      else if (e.key === "ArrowUp" || e.key === "k") { e.preventDefault(); (rowsEl[i - 1] || $("#q")).focus(); }
+      else if (e.key === " ") { e.preventDefault(); const cb = el.querySelector(".cmp"); cb.checked = !cb.checked; cb.dispatchEvent(new Event("change")); }
+    });
+  });
   document.querySelectorAll("#main input.cmp").forEach((cb) => cb.addEventListener("change", () => {
     if (cb.checked) { S.compare.push({ id: cb.dataset.id, usage: cb.dataset.u }); if (S.compare.length > 2) S.compare.shift(); }
     else S.compare = S.compare.filter((c) => c.id !== cb.dataset.id);
-    renderClassement();
+    const id = cb.dataset.id; renderClassement(); const again = document.querySelector(`.rl-row[data-id="${CSS.escape(id)}"]`); if (again) again.focus();
   }));
+  document.querySelectorAll("#main tr.click").forEach((tr) => tr.addEventListener("click", () => openDrawer(tr.dataset.id, null)));
   const go = $("#go-cmp"); if (go) go.onclick = () => { S.jumeau = { a: { ...S.compare[0] }, b: { ...S.compare[1] } }; setTab("jumeau"); runCompare(); };
   const clr = $("#clr-cmp"); if (clr) clr.onclick = () => { S.compare = []; renderClassement(); };
 }
+// « / » : aller à la recherche depuis n'importe où (hors champ de saisie)
+document.addEventListener("keydown", (e) => {
+  if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && $("#q")) { e.preventDefault(); $("#q").focus(); }
+});
 
 /* --------------------------------------------------------------- fiche */
 async function openDrawer(id, usage, keepWhatif) {

@@ -136,6 +136,14 @@ ajoute un surcoût de fondations — deux paramètres réglables.
 - Modèle : `GET /api/import/modele.csv` ; dictionnaire des colonnes : `GET /api/import/dictionnaire.csv`.
 - Provenance par colonne : ajouter `<colonne>__source`, `<colonne>__date`, `<colonne>__confiance`.
 
+### Classement
+
+Liste moderne : anneau de score, niveau de confiance, profil des cinq dimensions en barres, facteur déterminant (les
+autres au survol), fourchette de remise en état sur une échelle commune, délai. Barre d'outils fixe : recherche
+(touche `/`), choix de l'usage en un clic, filtres actifs affichés en pastilles amovibles, affichage aéré ou compact.
+Clavier : `↑` `↓` pour parcourir, `Entrée` pour ouvrir la fiche, `Espace` pour sélectionner deux sites à comparer.
+Le panneau des réglages se replie pour donner toute la largeur au classement.
+
 ### Vue 3D
 
 Onglet **Vue 3D** : les friches localisées du périmètre en colonnes sur les contours départementaux — hauteur =
