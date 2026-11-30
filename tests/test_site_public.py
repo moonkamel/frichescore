@@ -52,3 +52,9 @@ def test_guides():
             assert f"/guides/{slug}</loc>" in c.get("/sitemap.xml").text
         assert c.get("/guides/inexistant").status_code == 404
         assert c.get("/site/guides/guides.css").status_code == 200
+
+
+def test_images_non_deformees():
+    # les images portent width/height (pas de décalage au chargement) : la hauteur doit suivre la largeur
+    html = (main.SITE / "index.html").read_text(encoding="utf-8")
+    assert "img{max-width:100%;height:auto" in html
