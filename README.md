@@ -187,6 +187,36 @@ stockées en base et s'appliquent immédiatement. Le rapport de pré-cadrage lis
 et leur justification. Les règles de pertinence par usage (dimension 1 : seuils de surface, distances…) restent
 dans [`app/scoring/usages.py`](app/scoring/usages.py).
 
+### Connexion, mot de passe oublié et invitations (mode en ligne)
+
+- **Mot de passe oublié** : lien sur l'écran de connexion. L'utilisateur reçoit un lien valable 1 heure, à usage
+  unique. Il choisit son nouveau mot de passe, toutes ses autres sessions sont fermées et il est connecté directement.
+  Un courriel de confirmation lui est envoyé. La réponse est identique que l'adresse existe ou non, et les demandes
+  sont limitées à 3 courriels par heure et par adresse, et à 5 demandes par quart d'heure et par adresse IP.
+- **Invitations** : l'administrateur crée un compte sans mot de passe. La personne reçoit un lien valable 72 heures
+  pour choisir le sien. Il n'y a plus de mot de passe provisoire à transmettre.
+- **Lien envoyé par l'administrateur** : bouton « Envoyer un lien » dans l'écran Comptes. Sans serveur d'envoi
+  configuré, le lien s'affiche pour être transmis par un canal sûr.
+- **Règles de mot de passe** : 12 à 128 caractères, majuscules, minuscules et chiffres. Les mots de passe trop
+  courants, trop répétitifs ou qui reprennent l'adresse sont refusés.
+- **Sécurité des liens** : le jeton est placé après `#` dans l'adresse, donc jamais envoyé au serveur ni consigné dans
+  les journaux. Il est stocké haché, et un nouveau lien annule le précédent. Les liens sont fabriqués à partir de
+  `FRICHESCORE_URL`, jamais de l'en-tête Host de la requête.
+
+Configuration dans le fichier `.env`, à côté de `docker-compose.yml` :
+
+```
+FRICHESCORE_URL=https://app.votre-domaine.fr
+FRICHESCORE_SMTP_HOTE=smtp-relay.brevo.com
+FRICHESCORE_SMTP_PORT=587
+FRICHESCORE_SMTP_UTILISATEUR=...
+FRICHESCORE_SMTP_MOT_DE_PASSE=...
+FRICHESCORE_EXPEDITEUR=FricheScore <ne-pas-repondre@votre-domaine.fr>
+```
+
+Utilisez un service d'envoi transactionnel hébergé en Europe (Brevo, Mailjet, OVHcloud). Déclarez aussi SPF, DKIM et
+DMARC sur le domaine de l'expéditeur, sinon les messages finiront en courrier indésirable.
+
 ### Mise à jour automatique et packs de données
 
 **Chaque jour à 2 h (fuseau Europe/Paris), sans action de l'utilisateur et sans possibilité de la désactiver**, le

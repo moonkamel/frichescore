@@ -22,6 +22,13 @@ services:
       - FRICHESCORE_AUTH=${FRICHESCORE_AUTH:-0}
       # Cookie de session réservé au HTTPS (laisser 1 en production derrière HTTPS)
       - FRICHESCORE_COOKIE_SECURE=${FRICHESCORE_COOKIE_SECURE:-1}
+      # Courriels (mot de passe oublié, invitations) : adresse publique et serveur SMTP. Le mot de passe SMTP va dans .env.
+      - FRICHESCORE_URL=${FRICHESCORE_URL:-}
+      - FRICHESCORE_SMTP_HOTE=${FRICHESCORE_SMTP_HOTE:-}
+      - FRICHESCORE_SMTP_PORT=${FRICHESCORE_SMTP_PORT:-587}
+      - FRICHESCORE_SMTP_UTILISATEUR=${FRICHESCORE_SMTP_UTILISATEUR:-}
+      - FRICHESCORE_SMTP_MOT_DE_PASSE=${FRICHESCORE_SMTP_MOT_DE_PASSE:-}
+      - FRICHESCORE_EXPEDITEUR=${FRICHESCORE_EXPEDITEUR:-}
       # Mettre 0 pour désactiver le planificateur de mise à jour nocturne
       - FRICHESCORE_PLANIFICATEUR=${FRICHESCORE_PLANIFICATEUR:-1}
     ports:

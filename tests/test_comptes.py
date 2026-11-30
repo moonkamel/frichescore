@@ -13,7 +13,7 @@ from app import auth, db, tenant  # noqa: E402
 from app.main import app  # noqa: E402
 from app.scoring import params  # noqa: E402
 
-PW = "Motdepasse-Solide-2026"
+PW = "Velo-Rouge-Solide-2026"
 CSV = ("site_id;site_nom;comm_insee;comm_nom;latitude;longitude;site_surface;site_type;basias_count\n"
        "PRIV1;Usine privée;59350;Lille;50.6;3.05;12000;friche industrielle;2\n")
 

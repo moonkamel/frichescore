@@ -821,6 +821,16 @@ def app_page():
     return _app_page()
 
 
+@app.get("/reinitialiser")
+@app.get("/bienvenue")
+def page_jeton():
+    """Choix d'un mot de passe depuis un lien reçu par courriel (le jeton est dans le fragment de l'adresse)."""
+    r = _app_page()
+    r.headers["X-Robots-Tag"] = "noindex"
+    r.headers["Referrer-Policy"] = "no-referrer"
+    return r
+
+
 @app.get("/presentation")
 def presentation(request: Request):
     return _site_page("index.html", request)
@@ -850,7 +860,7 @@ def guide(slug: str, request: Request):
 @app.get("/robots.txt")
 def robots(request: Request):
     u = _site_url(request)
-    return Response(f"User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /app\nSitemap: {u}/sitemap.xml\n", media_type="text/plain")
+    return Response(f"User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /app\nDisallow: /reinitialiser\nDisallow: /bienvenue\nSitemap: {u}/sitemap.xml\n", media_type="text/plain")
 
 
 @app.get("/sitemap.xml")

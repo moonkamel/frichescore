@@ -85,11 +85,23 @@ def check_password(pw: str, stored: str | None) -> bool:
         return False
 
 
-def password_problem(pw: str) -> str | None:
+_COURANTS = ("motdepasse", "password", "azerty", "qwerty", "123456", "frichescore", "bienvenue", "soleil", "admin")
+
+
+def password_problem(pw: str, email: str | None = None) -> str | None:
     if len(pw or "") < 12:
         return "le mot de passe doit compter au moins 12 caractères"
+    if len(pw) > 128:
+        return "le mot de passe ne doit pas dépasser 128 caractères"
     if pw.lower() == pw or pw.upper() == pw or not any(ch.isdigit() for ch in pw):
         return "le mot de passe doit mêler majuscules, minuscules et chiffres"
+    low = pw.lower()
+    if any(m in low for m in _COURANTS) or len(set(low)) < 5:
+        return "ce mot de passe est trop courant ou trop répétitif : choisissez une phrase ou une combinaison moins prévisible"
+    if email:
+        local = email.split("@")[0].lower()
+        if len(local) >= 4 and local in low:
+            return "le mot de passe ne doit pas reprendre votre adresse électronique"
     return None
 
 

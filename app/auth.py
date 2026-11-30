@@ -15,7 +15,9 @@ from . import db, tenant
 COOKIE = "fs_session"
 SESSION_HEURES = int(os.environ.get("FRICHESCORE_SESSION_HEURES", "12"))
 OUVERT = {("POST", "/api/auth/connexion"), ("GET", "/api/auth/moi"), ("POST", "/api/auth/deconnexion"),
-          ("POST", "/api/contact"), ("GET", "/api/sante")}
+          ("POST", "/api/contact"), ("GET", "/api/sante"), ("POST", "/api/auth/mot-de-passe-oublie"),
+          ("POST", "/api/auth/jeton"), ("POST", "/api/auth/reinitialiser")}
+DUREE_JETON = {"reinitialisation": timedelta(hours=1), "invitation": timedelta(hours=72)}
 
 # Rôle minimal par route (méthode, motif). Tout le reste : lecteur.
 _R = [
@@ -103,12 +105,142 @@ def connexion(r: LoginReq, request: Request, response: Response):
         if not o or not o["actif"]:
             raise HTTPException(403, "l'accès de votre organisme est suspendu")
     _ECHECS.pop(cle, None)
+    _ECHECS.pop(cle_compte, None)
+    _ouvrir_session(u["id"], response)
+    return {"utilisateur": public_user(u)}
+
+
+def _ouvrir_session(uid: int, response: Response) -> None:
     tok = secrets.token_urlsafe(32)
     exp = datetime.now() + timedelta(hours=SESSION_HEURES)
-    db.session_create(tenant.token_hash(tok), u["id"], exp.isoformat(timespec="seconds"))
+    db.session_create(tenant.token_hash(tok), uid, exp.isoformat(timespec="seconds"))
     response.set_cookie(COOKIE, tok, max_age=SESSION_HEURES * 3600, httponly=True, samesite="lax",
                         secure=os.environ.get("FRICHESCORE_COOKIE_SECURE", "1") == "1", path="/")
-    return {"utilisateur": public_user(u)}
+
+
+# ---------------------------------------------------------------- mot de passe oublié, invitation
+def creer_lien(uid: int, typ: str) -> str | None:
+    """Fabrique un lien à usage unique. Le jeton est dans le fragment (#) de l'adresse : le navigateur ne l'envoie
+    jamais au serveur, il n'apparaît donc ni dans les journaux d'accès ni dans l'en-tête Referer."""
+    from . import courriel
+    tok = secrets.token_urlsafe(32)
+    db.jeton_create(tenant.token_hash(tok), uid, typ, (datetime.now() + DUREE_JETON[typ]).isoformat(timespec="seconds"))
+    base = courriel.url_publique()
+    chemin = "/bienvenue" if typ == "invitation" else "/reinitialiser"
+    return f"{base or ''}{chemin}#jeton={tok}"
+
+
+def envoyer_lien(u: dict, typ: str, par: dict | None = None) -> dict:
+    """Crée le lien et l'envoie par courriel. Sans serveur d'envoi, le lien est rendu à l'administrateur qui l'a
+    demandé (jamais à une personne non authentifiée)."""
+    from . import courriel
+    lien = creer_lien(u["id"], typ)
+    org = db.org_get(u["organisme_id"]) if u.get("organisme_id") else None
+    if typ == "invitation":
+        qui = (par or {}).get("nom") or (par or {}).get("email") or "Votre administrateur"
+        ok = courriel.envoyer(
+            u["email"], "Votre accès à FricheScore",
+            "Votre compte FricheScore est prêt",
+            [f"{qui} vous a ouvert un accès à FricheScore{' pour ' + org['nom'] if org else ''}.",
+             "Choisissez votre mot de passe pour activer votre compte. Ce lien est valable 72 heures et ne sert qu'une fois."],
+            ("Choisir mon mot de passe", lien),
+            "Vous n'attendiez pas ce message ? Ignorez-le : aucun compte ne sera activé sans votre action.")
+    else:
+        ok = courriel.envoyer(
+            u["email"], "Réinitialisation de votre mot de passe FricheScore",
+            "Réinitialiser votre mot de passe",
+            ["Une demande de réinitialisation du mot de passe de votre compte FricheScore a été faite.",
+             "Ce lien est valable 1 heure et ne sert qu'une fois. Une fois le nouveau mot de passe choisi, toutes vos "
+             "sessions ouvertes seront fermées."],
+            ("Choisir un nouveau mot de passe", lien),
+            "Vous n'êtes pas à l'origine de cette demande ? Ignorez ce message : votre mot de passe reste inchangé.")
+    return {"envoye": ok, "lien": None if ok else lien,
+            "expire_dans": "72 heures" if typ == "invitation" else "1 heure"}
+
+
+class OublieReq(BaseModel):
+    email: str
+
+
+MSG_OUBLIE = ("Si un compte actif correspond à cette adresse, un lien de réinitialisation vient d'y être envoyé. "
+              "Il est valable 1 heure. Pensez à vérifier vos courriers indésirables.")
+
+
+@router.post("/api/auth/mot-de-passe-oublie")
+def mot_de_passe_oublie(r: OublieReq, request: Request):
+    """Réponse identique que le compte existe ou non : impossible de s'en servir pour vérifier une adresse."""
+    if not tenant.auth_enabled():
+        raise HTTPException(400, "aucun compte en mode local")
+    ip = request.client.host if request.client else "?"
+    if _bloque(f"oubli-ip|{ip}"):
+        raise HTTPException(429, "trop de demandes : réessayez dans 15 minutes")
+    _echec(f"oubli-ip|{ip}")
+    email = r.email.strip().lower()
+    cle = f"oubli|{email}"
+    recents = [x for x in _ECHECS.get(cle, []) if time.time() - x < 3600]
+    if len(recents) >= 3:  # au plus 3 courriels par heure et par adresse ; silencieux pour ne rien révéler
+        return {"ok": True, "message": MSG_OUBLIE}
+    _ECHECS[cle] = recents + [time.time()]
+    u = db.user_by_email(email) if EMAIL_RE.match(email) else None
+    if u and u["actif"]:
+        org = db.org_get(u["organisme_id"]) if u.get("organisme_id") else None
+        if not u.get("organisme_id") or (org and org["actif"]):
+            envoyer_lien(u, "reinitialisation")
+    return {"ok": True, "message": MSG_OUBLIE}
+
+
+class JetonReq(BaseModel):
+    jeton: str
+
+
+def _jeton(tok: str) -> dict:
+    j = db.jeton_get(tenant.token_hash(tok or ""))
+    if not j:
+        raise HTTPException(410, "ce lien n'est plus valable : il a expiré, a déjà servi ou a été remplacé par un plus "
+                                 "récent. Demandez-en un nouveau.")
+    return j
+
+
+@router.post("/api/auth/jeton")
+def jeton_infos(r: JetonReq):
+    """Avant d'afficher le formulaire : le lien est-il encore valable, et pour quelle adresse ?"""
+    j = _jeton(r.jeton)
+    return {"type": j["type"], "email": j["email"], "nom": j["nom"], "expire_le": j["expire_le"]}
+
+
+class ReinitReq(BaseModel):
+    jeton: str
+    mot_de_passe: str
+
+
+@router.post("/api/auth/reinitialiser")
+def reinitialiser(r: ReinitReq, request: Request, response: Response):
+    if not tenant.auth_enabled():
+        raise HTTPException(400, "aucun compte en mode local")
+    ip = request.client.host if request.client else "?"
+    if _bloque(f"jeton|{ip}"):
+        raise HTTPException(429, "trop de tentatives : réessayez dans 15 minutes")
+    th = tenant.token_hash(r.jeton or "")
+    j = db.jeton_get(th)
+    if not j:
+        _echec(f"jeton|{ip}")
+        _jeton(r.jeton)
+    pb = tenant.password_problem(r.mot_de_passe, j["email"])
+    if pb:
+        raise HTTPException(422, pb)
+    if not db.jeton_consommer(th):
+        raise HTTPException(410, "ce lien vient d'être utilisé : connectez-vous avec votre nouveau mot de passe.")
+    db.user_update(j["uid"], mdp=tenant.hash_password(r.mot_de_passe))  # ferme toutes les sessions ouvertes
+    _ECHECS.pop(f"compte|{j['email'].lower()}", None)
+    from . import courriel
+    if j["type"] == "reinitialisation":
+        courriel.envoyer(j["email"], "Votre mot de passe FricheScore a été modifié", "Mot de passe modifié",
+                         ["Le mot de passe de votre compte FricheScore vient d'être modifié, et toutes vos sessions "
+                          "ouvertes ont été fermées.",
+                          "Si vous n'êtes pas à l'origine de ce changement, prévenez immédiatement l'administrateur de "
+                          "votre organisme, puis utilisez « Mot de passe oublié » pour reprendre la main."])
+    _ouvrir_session(j["uid"], response)  # connexion directe : l'utilisateur vient de prouver qu'il détient la boîte
+    return {"ok": True, "utilisateur": public_user(db.user_get(j["uid"]))}
 
 
 @router.post("/api/auth/deconnexion")
@@ -143,10 +275,15 @@ def changer_mdp(r: MdpReq):
     full = db.user_get(u["id"])
     if not tenant.check_password(r.actuel, full["mdp"]):
         raise HTTPException(403, "mot de passe actuel incorrect")
-    pb = tenant.password_problem(r.nouveau)
+    pb = tenant.password_problem(r.nouveau, full["email"])
     if pb:
         raise HTTPException(422, pb)
     db.user_update(u["id"], mdp=tenant.hash_password(r.nouveau))  # ferme aussi les sessions ouvertes
+    from . import courriel
+    courriel.envoyer(full["email"], "Votre mot de passe FricheScore a été modifié", "Mot de passe modifié",
+                     ["Le mot de passe de votre compte FricheScore vient d'être modifié depuis votre espace.",
+                      "Si vous n'êtes pas à l'origine de ce changement, prévenez immédiatement l'administrateur de "
+                      "votre organisme, puis utilisez « Mot de passe oublié »."])
     return {"ok": True, "message": "Mot de passe modifié : reconnectez-vous."}
 
 
@@ -155,7 +292,7 @@ class CompteReq(BaseModel):
     email: str
     nom: str | None = None
     role: str = "analyste"
-    mot_de_passe: str
+    mot_de_passe: str | None = None  # facultatif : sans mot de passe, une invitation est envoyée (recommandé)
     organisme_id: str | None = None  # administrateur de la plateforme seulement
 
 
@@ -204,12 +341,31 @@ def compte_creer(r: CompteReq):
         raise HTTPException(422, "adresse électronique invalide")
     if db.user_by_email(r.email):
         raise HTTPException(409, "un compte existe déjà avec cette adresse")
-    pb = tenant.password_problem(r.mot_de_passe)
-    if pb:
-        raise HTTPException(422, pb)
-    uid = db.user_create(r.email, r.nom, None if r.role == "admin_plateforme" else org, r.role,
-                         tenant.hash_password(r.mot_de_passe))
-    return {"id": uid, "comptes": db.user_list(org)}
+    if r.mot_de_passe:
+        pb = tenant.password_problem(r.mot_de_passe, r.email)
+        if pb:
+            raise HTTPException(422, pb)
+        mdp = tenant.hash_password(r.mot_de_passe)
+    else:  # mot de passe inutilisable tant que l'invitation n'est pas acceptée
+        mdp = tenant.hash_password(secrets.token_urlsafe(48))
+    uid = db.user_create(r.email.strip(), r.nom, None if r.role == "admin_plateforme" else org, r.role, mdp)
+    out = {"id": uid, "comptes": db.user_list(org)}
+    if not r.mot_de_passe:
+        out["invitation"] = envoyer_lien(db.user_get(uid), "invitation", tenant.user())
+    return out
+
+
+@router.post("/api/comptes/{uid}/lien")
+def compte_lien(uid: int):
+    """L'administrateur envoie un lien de réinitialisation (ou renvoie une invitation jamais acceptée)."""
+    cible = db.user_get(uid)
+    u = tenant.user()
+    plateforme = bool(u and u["role"] == "admin_plateforme")
+    if not cible or (not plateforme and cible["organisme_id"] != tenant.org()):
+        raise HTTPException(404, "compte inconnu")
+    if not cible["actif"]:
+        raise HTTPException(422, "compte désactivé : réactivez-le d'abord")
+    return envoyer_lien(cible, "invitation" if not cible.get("derniere_connexion") else "reinitialisation", u)
 
 
 @router.patch("/api/comptes/{uid}")
@@ -228,7 +384,7 @@ def compte_modifier(uid: int, r: ComptePatch):
     if r.actif is not None:
         f["actif"] = int(r.actif)
     if r.mot_de_passe:
-        pb = tenant.password_problem(r.mot_de_passe)
+        pb = tenant.password_problem(r.mot_de_passe, cible["email"])
         if pb:
             raise HTTPException(422, pb)
         f["mdp"] = tenant.hash_password(r.mot_de_passe)

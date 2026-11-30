@@ -114,6 +114,21 @@ function globalScore(u) {
   eff.sort((a, b) => Math.abs(b.effet) - Math.abs(a.effet));
   return { global: r1(Math.max(0, g)), brut: r1(raw), confiance: conf, penalite: pen, bloque: blocked, drivers: eff.slice(0, 3) };
 }
+function showLink(r, email) {
+  // sans serveur d'envoi configuré : l'administrateur transmet lui-même le lien
+  const dlg = document.createElement("div");
+  dlg.className = "help-dlg"; dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-label", "Lien à transmettre");
+  dlg.innerHTML = `<div class="help-box" style="max-width:600px"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Lien à transmettre</h2><button class="btn sm sec" data-x aria-label="Fermer" style="flex:0">✕</button></div>
+    <p class="small" style="margin-top:10px">L'envoi de courriels n'est pas configuré sur ce serveur. Transmettez ce lien à <b>${esc(email)}</b> par un canal sûr (messagerie professionnelle, de vive voix). Il est valable <b>${esc(r.expire_dans)}</b> et ne sert qu'une fois.</p>
+    <div class="row" style="margin-top:8px"><input type="text" id="lk-url" value="${esc(r.lien)}" readonly aria-label="Lien"><button class="btn" id="lk-copy" style="flex:0;white-space:nowrap">Copier</button></div>
+    <p class="small muted" style="margin-top:10px">Pour que les liens partent automatiquement par courriel, renseignez FRICHESCORE_URL et FRICHESCORE_SMTP_* dans le fichier .env du serveur (voir le README).</p></div>`;
+  const close = () => dlg.remove();
+  dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest("[data-x]")) close(); });
+  document.body.appendChild(dlg);
+  $("#lk-copy").onclick = async () => { try { await navigator.clipboard.writeText(r.lien); toast("Lien copié."); } catch (e) { $("#lk-url").select(); } };
+  $("#lk-url").select();
+}
+
 /* ------------------------------------------------- navigation, vues, aide */
 const TAB_GROUP_START = { portfolio: "Suivre", donnees: "Configurer" };
 const TAB_HELP = {
@@ -299,21 +314,111 @@ function ranking() {
 function role() { return S.user ? S.user.role : "admin_plateforme"; }  // mode local : tous les droits
 const ROLE_RANG = { lecteur: 0, analyste: 1, admin: 2, admin_plateforme: 3 };
 function peut(r) { return ROLE_RANG[role()] >= ROLE_RANG[r]; }
-function showLogin(msg) {
-  if (showLogin._on) return; showLogin._on = true;
-  document.body.innerHTML = `<div class="login-wrap"><form class="login-card" id="login-form" autocomplete="on">
+/* ------------------------------------------------- connexion, mot de passe oublié, lien reçu par courriel */
+const PW_RULES = [
+  [(p) => p.length >= 12, "12 caractères au moins"],
+  [(p) => /[a-zà-ÿ]/.test(p) && /[A-ZÀ-Ý]/.test(p), "majuscules et minuscules"],
+  [(p) => /\d/.test(p), "au moins un chiffre"],
+];
+function pwField(id, autocomplete, label) {
+  return `<label class="small muted" for="${id}" style="margin-top:8px;display:block">${label}</label>
+    <div class="pw-wrap"><input type="password" id="${id}" autocomplete="${autocomplete}" required maxlength="128">
+    <button type="button" class="pw-eye" data-eye="${id}" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div>`;
+}
+function bindEyes(root = document) {
+  root.querySelectorAll("[data-eye]").forEach((b) => (b.onclick = () => {
+    const i = document.getElementById(b.dataset.eye), show = i.type === "password";
+    i.type = show ? "text" : "password"; b.textContent = show ? "Masquer" : "Afficher";
+    b.setAttribute("aria-pressed", String(show)); b.setAttribute("aria-label", show ? "Masquer le mot de passe" : "Afficher le mot de passe");
+  }));
+}
+function authShell(inner) {
+  showLogin._on = true;
+  document.body.innerHTML = `<main class="login-wrap"><div class="login-card">
     <div class="brand" style="margin-bottom:14px"><img class="logo-img" src="/site/assets/marque/symbole.svg" width="36" height="36" alt="" aria-hidden="true"><div><strong style="color:var(--ink)">FricheScore</strong><small style="display:block;color:var(--muted)">Quelles friches méritent une étude en premier, et pourquoi</small></div></div>
-    ${msg ? `<div class="alert info small">${esc(msg)}</div>` : ""}
-    <label class="small muted">Adresse électronique</label><input type="email" id="lg-email" autocomplete="username" required autofocus>
-    <label class="small muted" style="margin-top:8px;display:block">Mot de passe</label><input type="password" id="lg-pw" autocomplete="current-password" required>
-    <div id="lg-err" class="small delta-neg" style="min-height:18px;margin-top:6px"></div>
+    <div id="auth-body">${inner}</div></div>
+    <div class="login-side">FricheScore — priorisation des friches · <a href="/" style="color:#b9cac8">Présentation</a></div></main>`;
+}
+function showLogin(msg) {
+  if (showLogin._on && $("#login-form")) return;
+  authShell(`<form id="login-form" autocomplete="on" novalidate>
+    <h1 class="auth-h">Connexion</h1>
+    ${msg ? `<div class="alert info small" role="status">${esc(msg)}</div>` : ""}
+    <label class="small muted" for="lg-email">Adresse électronique</label><input type="email" id="lg-email" autocomplete="username" required autofocus>
+    ${pwField("lg-pw", "current-password", "Mot de passe")}
+    <div id="lg-err" class="small delta-neg" role="alert" style="min-height:18px;margin-top:6px"></div>
     <button class="btn" type="submit" style="width:100%;margin-top:4px">Se connecter</button>
-    <p class="small muted" style="margin-top:12px">Mot de passe oublié ou nouveau collaborateur : contactez l'administrateur de votre organisme.</p></form>
-    <div class="login-side">FricheScore — priorisation des friches industrielles · <a href="/" style="color:#b9cac8">Présentation</a></div></div>`;
+    <p style="margin:14px 0 0;text-align:center"><a href="#" id="lg-forgot" class="small">Mot de passe oublié ?</a></p></form>`);
+  bindEyes();
+  try { const e = sessionStorage.getItem("fs-email"); if (e) { $("#lg-email").value = e; $("#lg-pw").focus(); } } catch (er) { /* noop */ }
+  $("#lg-forgot").onclick = (e) => { e.preventDefault(); showForgot($("#lg-email").value); };
   $("#login-form").onsubmit = async (e) => {
     e.preventDefault();
-    try { await api("/api/auth/connexion", { email: $("#lg-email").value, mot_de_passe: $("#lg-pw").value }); location.reload(); }
-    catch (er) { $("#lg-err").textContent = er.message; }
+    const b = e.submitter || $("#login-form button[type=submit]"); b.disabled = true; $("#lg-err").textContent = "";
+    try { await api("/api/auth/connexion", { email: $("#lg-email").value.trim(), mot_de_passe: $("#lg-pw").value }); location.href = "/app"; }
+    catch (er) { $("#lg-err").textContent = er.message; b.disabled = false; $("#lg-pw").select(); }
+  };
+}
+function showForgot(email) {
+  authShell(`<form id="fg-form" novalidate>
+    <h1 class="auth-h">Mot de passe oublié</h1>
+    <p class="small muted" style="margin:0 0 10px">Indiquez l'adresse de votre compte : vous recevrez un lien pour choisir un nouveau mot de passe, valable 1 heure.</p>
+    <label class="small muted" for="fg-email">Adresse électronique</label><input type="email" id="fg-email" autocomplete="username" required value="${esc(email || "")}" autofocus>
+    <div id="fg-out" class="small" role="status" style="min-height:18px;margin-top:6px"></div>
+    <button class="btn" type="submit" style="width:100%;margin-top:4px">Recevoir le lien</button>
+    <p style="margin:14px 0 0;text-align:center"><a href="#" id="fg-back" class="small">Retour à la connexion</a></p></form>`);
+  $("#fg-back").onclick = (e) => { e.preventDefault(); showLogin._on = false; showLogin(); };
+  $("#fg-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const v = $("#fg-email").value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { $("#fg-out").innerHTML = `<span class="delta-neg">Adresse électronique invalide.</span>`; return; }
+    const b = $("#fg-form button[type=submit]"); b.disabled = true;
+    try {
+      const r = await api("/api/auth/mot-de-passe-oublie", { email: v });
+      try { sessionStorage.setItem("fs-email", v); } catch (er) { /* noop */ }
+      $("#auth-body").innerHTML = `<h1 class="auth-h">Vérifiez votre messagerie</h1><div class="alert info small" role="status">${esc(r.message)}</div>
+        <p class="small muted">Rien reçu après quelques minutes ? Vérifiez l'adresse saisie (<b>${esc(v)}</b>) ou contactez l'administrateur de votre organisme : il peut vous envoyer un lien depuis l'écran Comptes.</p>
+        <a class="btn" href="/app" style="display:block;text-align:center;text-decoration:none;margin-top:10px;color:#fff">Retour à la connexion</a>`;
+    } catch (er) { $("#fg-out").innerHTML = `<span class="delta-neg">${esc(er.message)}</span>`; b.disabled = false; }
+  };
+}
+async function showTokenPage() {
+  // le jeton est lu dans le fragment puis effacé de la barre d'adresse (historique, partage d'écran)
+  const tok = new URLSearchParams(location.hash.slice(1)).get("jeton") || "";
+  history.replaceState(null, "", location.pathname);
+  const invit = location.pathname === "/bienvenue";
+  authShell(`<div class="loading">Vérification du lien…</div>`);
+  let info;
+  try { info = await api("/api/auth/jeton", { jeton: tok }); }
+  catch (e) {
+    $("#auth-body").innerHTML = `<h1 class="auth-h">Lien expiré</h1><div class="alert bad small" role="alert">${esc(e.message.charAt(0).toUpperCase() + e.message.slice(1))}</div>
+      ${invit ? `<p class="small muted">Demandez à l'administrateur de votre organisme de vous renvoyer une invitation.</p>` : ""}
+      <button class="btn" id="tk-new" style="width:100%;margin-top:8px">${invit ? "Aller à la connexion" : "Demander un nouveau lien"}</button>`;
+    $("#tk-new").onclick = () => (invit ? (location.href = "/app") : showForgot());
+    return;
+  }
+  const welcome = info.type === "invitation";
+  $("#auth-body").innerHTML = `<form id="tk-form" novalidate>
+    <h1 class="auth-h">${welcome ? `Bienvenue${info.nom ? " " + esc(info.nom) : ""}` : "Nouveau mot de passe"}</h1>
+    <p class="small muted" style="margin:0 0 6px">${welcome ? "Choisissez le mot de passe de votre compte" : "Choisissez un nouveau mot de passe pour"} <b>${esc(info.email)}</b>.</p>
+    <input type="email" autocomplete="username" value="${esc(info.email)}" readonly hidden aria-hidden="true" tabindex="-1">
+    ${pwField("tk-pw", "new-password", "Mot de passe")}
+    <ul class="pw-rules" id="tk-rules" aria-live="polite">${PW_RULES.map(([, l], k) => `<li data-r="${k}">${l}</li>`).join("")}</ul>
+    ${pwField("tk-pw2", "new-password", "Confirmation")}
+    <p class="small muted" style="margin:6px 0 0">Astuce : une courte phrase avec un chiffre (« Trois-friches-a-Lens-2026 ») est plus sûre et plus facile à retenir qu'un mot compliqué.</p>
+    <div id="tk-err" class="small delta-neg" role="alert" style="min-height:18px;margin-top:6px"></div>
+    <button class="btn" type="submit" style="width:100%;margin-top:4px">${welcome ? "Activer mon compte" : "Enregistrer et me connecter"}</button></form>`;
+  bindEyes();
+  $("#tk-pw").focus();
+  $("#tk-pw").oninput = () => { const p = $("#tk-pw").value; PW_RULES.forEach(([f], k) => $(`#tk-rules [data-r="${k}"]`).classList.toggle("ok", f(p))); };
+  $("#tk-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const p = $("#tk-pw").value;
+    if (!PW_RULES.every(([f]) => f(p))) { $("#tk-err").textContent = "Le mot de passe ne respecte pas encore les règles ci-dessus."; return; }
+    if (p !== $("#tk-pw2").value) { $("#tk-err").textContent = "Les deux saisies ne correspondent pas."; $("#tk-pw2").focus(); return; }
+    const b = $("#tk-form button[type=submit]"); b.disabled = true; $("#tk-err").textContent = "";
+    try { await api("/api/auth/reinitialiser", { jeton: tok, mot_de_passe: p }); location.replace("/app"); }
+    catch (er) { $("#tk-err").textContent = er.message; b.disabled = false; }
   };
 }
 function userMenu() {
@@ -324,18 +429,21 @@ function userMenu() {
     <div class="small" style="margin:6px 0">${esc(u.organisme ? u.organisme.nom : "Plateforme")} · ${esc(u.role_libelle)}</div>
     <details style="margin:6px 0"><summary class="small">Changer de mot de passe</summary>
       <input type="password" id="pw-old" placeholder="Mot de passe actuel" autocomplete="current-password" style="margin-top:6px">
-      <input type="password" id="pw-new" placeholder="Nouveau (12 caractères, majuscules, minuscules, chiffres)" autocomplete="new-password" style="margin-top:6px">
+      <input type="password" id="pw-new" placeholder="Nouveau (12 caractères, majuscules, minuscules, chiffres)" autocomplete="new-password" style="margin-top:6px" maxlength="128">
+      <input type="password" id="pw-new2" placeholder="Confirmation du nouveau mot de passe" autocomplete="new-password" style="margin-top:6px" maxlength="128">
       <button class="btn sm" id="pw-go" style="margin-top:6px">Modifier</button><div id="pw-out" class="small" style="margin-top:4px"></div></details>
     <button class="btn sm sec" id="logout" style="width:100%">Se déconnecter</button>`;
   document.body.appendChild(d);
   $("#logout").onclick = async () => { await api("/api/auth/deconnexion", {}); location.reload(); };
   $("#pw-go").onclick = async () => {
+    if ($("#pw-new").value !== $("#pw-new2").value) { $("#pw-out").innerHTML = `<span class="delta-neg">Les deux saisies ne correspondent pas.</span>`; return; }
     try { const r = await api("/api/auth/mot-de-passe", { actuel: $("#pw-old").value, nouveau: $("#pw-new").value }); $("#pw-out").textContent = r.message; setTimeout(() => location.reload(), 1500); }
     catch (e) { $("#pw-out").innerHTML = `<span class="delta-neg">${esc(e.message)}</span>`; }
   };
 }
 
 async function boot() {
+  if (location.pathname === "/reinitialiser" || location.pathname === "/bienvenue") { showTokenPage(); return; }
   let moi;
   try { moi = await api("/api/auth/moi"); } catch (e) { showLogin(); return; }
   S.user = moi.utilisateur;
@@ -1925,14 +2033,13 @@ async function renderComptes() {
         <td><select data-role="${u.id}" ${S.user && u.id === S.user.id ? "disabled" : ""}>${roles.map(([k, l]) => `<option value="${k}" ${u.role === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></td>
         <td class="small">${esc((u.derniere_connexion || "jamais").replace("T", " ").slice(0, 16))}</td>
         <td>${u.actif ? `<span class="chip ok">actif</span>` : `<span class="chip bad">désactivé</span>`}</td>
-        <td style="white-space:nowrap">${S.user && u.id === S.user.id ? "" : `<button class="btn sm sec" data-u-actif="${u.id}" data-v="${u.actif ? 0 : 1}">${u.actif ? "Désactiver" : "Réactiver"}</button> <button class="btn sm sec" data-u-pw="${u.id}">Nouveau mot de passe</button>`}</td></tr>`).join("")}</tbody></table>
+        <td style="white-space:nowrap">${S.user && u.id === S.user.id ? "" : `<button class="btn sm sec" data-u-actif="${u.id}" data-v="${u.actif ? 0 : 1}">${u.actif ? "Désactiver" : "Réactiver"}</button> <button class="btn sm sec" data-u-pw="${u.id}" ${u.actif ? "" : "disabled"}>${u.derniere_connexion ? "Envoyer un lien" : "Renvoyer l'invitation"}</button>`}</td></tr>`).join("")}</tbody></table>
       <h4 style="margin-top:14px">Ajouter un compte</h4>
       <div class="row" style="margin-top:6px;flex-wrap:wrap"><input type="email" id="cpt-email" placeholder="adresse électronique"><input type="text" id="cpt-nom" placeholder="Nom (facultatif)">
         ${pf ? `<select id="cpt-org">${orgs.map((o) => `<option value="${esc(o.id)}">${esc(o.nom)}</option>`).join("")}</select>` : ""}
         <select id="cpt-role">${roles.map(([k, l]) => `<option value="${k}" ${k === "analyste" ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
-        <input type="text" id="cpt-pw" placeholder="Mot de passe provisoire (12 caractères min.)" autocomplete="off">
-        <button class="btn sm sec" id="cpt-gen" style="flex:0;white-space:nowrap">Générer</button><button class="btn" id="cpt-add" style="flex:0;white-space:nowrap">Créer le compte</button></div>
-      <p class="hint">Transmettez le mot de passe provisoire par un autre canal que l'adresse ; l'utilisateur le change depuis le menu en haut à droite.</p>
+        <button class="btn" id="cpt-add" style="flex:0;white-space:nowrap">Inviter</button></div>
+      <p class="hint">La personne reçoit un lien d'invitation (valable 72 heures) et choisit elle-même son mot de passe : vous n'avez aucun mot de passe à transmettre. Un compte oublie son mot de passe ? Il utilise « Mot de passe oublié » sur l'écran de connexion, ou vous lui envoyez un lien avec « Envoyer un lien ».</p>
       <div id="cpt-out" class="small" style="margin-top:6px"></div></div>`;
   const err = (sel, e) => ($(sel).innerHTML = `<div class="alert bad">${esc(e.message)}</div>`);
   if (pf) {
@@ -1951,20 +2058,19 @@ async function renderComptes() {
     }).catch(() => {});
     document.querySelectorAll("[data-quota]").forEach((i) => (i.onchange = async () => { await api(`/api/organismes/${i.dataset.quota}`, { quota_ia: i.value === "" ? null : +i.value }, "PATCH"); toast("Quota enregistré."); }));
   }
-  const gen = () => { const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let p = ""; const r = crypto.getRandomValues(new Uint32Array(14)); r.forEach((x) => (p += a[x % a.length])); return p + "7Aa"; };
-  $("#cpt-gen").onclick = () => ($("#cpt-pw").value = gen());
+  const lienRendu = (r, email) => r.envoye ? toast(`Lien envoyé à ${email} (valable ${r.expire_dans}).`) : showLink(r, email);
   $("#cpt-add").onclick = async () => {
+    const email = $("#cpt-email").value.trim();
     try {
-      await api("/api/comptes", { email: $("#cpt-email").value, nom: $("#cpt-nom").value || null, role: $("#cpt-role").value, mot_de_passe: $("#cpt-pw").value, organisme_id: pf ? $("#cpt-org").value : null });
-      toast("Compte créé."); renderComptes();
+      const r = await api("/api/comptes", { email, nom: $("#cpt-nom").value || null, role: $("#cpt-role").value, organisme_id: pf ? $("#cpt-org").value : null });
+      await renderComptes(); lienRendu(r.invitation, email);
     } catch (e) { err("#cpt-out", e); }
   };
   document.querySelectorAll("[data-role]").forEach((s_) => (s_.onchange = async () => { try { await api(`/api/comptes/${s_.dataset.role}`, { role: s_.value }, "PATCH"); toast("Rôle modifié."); } catch (e) { toast(e.message); renderComptes(); } }));
   document.querySelectorAll("[data-u-actif]").forEach((b) => (b.onclick = async () => { await api(`/api/comptes/${b.dataset.uActif}`, { actif: b.dataset.v === "1" }, "PATCH"); renderComptes(); }));
   document.querySelectorAll("[data-u-pw]").forEach((b) => (b.onclick = async () => {
-    const pw = gen();
-    if (!confirm(`Attribuer le mot de passe provisoire suivant ?\n\n${pw}\n\nNotez-le avant de valider : il ne sera plus affiché.`)) return;
-    try { await api(`/api/comptes/${b.dataset.uPw}`, { mot_de_passe: pw }, "PATCH"); toast("Mot de passe modifié ; les sessions de ce compte sont fermées."); } catch (e) { toast(e.message); }
+    const email = b.closest("tr").cells[0].textContent;
+    try { lienRendu(await api(`/api/comptes/${b.dataset.uPw}/lien`, {}), email); } catch (e) { toast(e.message); }
   }));
 }
 function importReport(r, fname) {

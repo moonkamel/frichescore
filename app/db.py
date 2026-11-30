@@ -51,6 +51,8 @@ CREATE TABLE IF NOT EXISTS organismes (id TEXT PRIMARY KEY, nom TEXT NOT NULL, c
 CREATE TABLE IF NOT EXISTS utilisateurs (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE NOT NULL, nom TEXT,
     organisme_id TEXT, role TEXT NOT NULL, mdp TEXT, actif INTEGER DEFAULT 1, cree_le TEXT, derniere_connexion TEXT);
 CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, utilisateur_id INTEGER, cree_le TEXT, expire_le TEXT);
+CREATE TABLE IF NOT EXISTS jetons (token_hash TEXT PRIMARY KEY, utilisateur_id INTEGER NOT NULL, type TEXT NOT NULL,
+    cree_le TEXT, expire_le TEXT, utilise_le TEXT);
 CREATE TABLE IF NOT EXISTS demandes (id INTEGER PRIMARY KEY AUTOINCREMENT, cree_le TEXT, nom TEXT, email TEXT,
     organisme TEXT, profil TEXT, territoire TEXT, message TEXT);
 CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL, updated_at TEXT);
@@ -648,6 +650,35 @@ def user_update(uid: int, **f) -> None:
         c.execute(f"UPDATE utilisateurs SET {', '.join(k + ' = ?' for k in f)} WHERE id = ?", (*f.values(), uid))
         if f.get("actif") == 0 or "mdp" in f:
             c.execute("DELETE FROM sessions WHERE utilisateur_id = ?", (uid,))
+
+
+def jeton_create(token_hash: str, uid: int, typ: str, expire: str) -> None:
+    """Jeton à usage unique (réinitialisation, invitation). Un nouveau jeton annule les précédents du même compte."""
+    with conn() as c:
+        c.execute("DELETE FROM jetons WHERE utilisateur_id = ? AND utilise_le IS NULL", (uid,))
+        c.execute("DELETE FROM jetons WHERE expire_le < ?", (now(),))
+        c.execute("INSERT INTO jetons VALUES (?, ?, ?, ?, ?, NULL)", (token_hash, uid, typ, now(), expire))
+
+
+def jeton_get(token_hash: str) -> dict | None:
+    """Jeton valide (non expiré, non utilisé) et compte actif d'un organisme actif ; None sinon."""
+    with conn() as c:
+        r = c.execute("SELECT j.type, j.expire_le, u.id AS uid, u.email, u.nom FROM jetons j "
+                      "JOIN utilisateurs u ON u.id = j.utilisateur_id LEFT JOIN organismes o ON o.id = u.organisme_id "
+                      "WHERE j.token_hash = ? AND j.utilise_le IS NULL AND j.expire_le > ? AND u.actif = 1 "
+                      "AND (u.organisme_id IS NULL OR o.actif = 1)", (token_hash, now())).fetchone()
+    return dict(r) if r else None
+
+
+def jeton_consommer(token_hash: str) -> bool:
+    """Marque le jeton comme utilisé ; False s'il l'était déjà (deux onglets, double clic)."""
+    with conn() as c:
+        n = c.execute("UPDATE jetons SET utilise_le = ? WHERE token_hash = ? AND utilise_le IS NULL AND expire_le > ?",
+                      (now(), token_hash, now())).rowcount
+        if n:
+            c.execute("DELETE FROM jetons WHERE utilisateur_id = (SELECT utilisateur_id FROM jetons WHERE token_hash = ?) "
+                      "AND utilise_le IS NULL", (token_hash,))
+    return bool(n)
 
 
 def session_create(token_hash: str, uid: int, expire: str) -> None:
