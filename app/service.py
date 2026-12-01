@@ -606,7 +606,7 @@ def enrich_communes(codes: list[str] | None = None, progress=None, refresh: bool
     return rep
 
 
-def enrich_sites(ids: list[str] | None = None, adresse: bool = True, progress=None) -> dict:
+def enrich_sites(ids: list[str] | None = None, adresse: bool = True, progress=None, parties=None, disj=None) -> dict:
     """Indicateurs de site (gare, transports collectifs, ensoleillement, risques) pour les friches données,
     ou pour toutes les friches réelles."""
     from .ingest import site as S_
@@ -615,7 +615,7 @@ def enrich_sites(ids: list[str] | None = None, adresse: bool = True, progress=No
         return {"sites": 0, "indicateurs": {}, "sources": {},
                 "erreurs": ["Aucune friche réelle dans la base : importez d'abord un périmètre ou un fichier CSV."]}
     sites = db.load_sites({"type": "ids", "values": ids})
-    vals, rep = S_.enrich_sites(list(sites.values()), adresse, progress)
+    vals, rep = S_.enrich_sites(list(sites.values()), adresse, progress, parties, disj)
     for sid, v in vals.items():
         if v:
             db.update_friche_values(sid, v)

@@ -36,11 +36,14 @@ MAX_PACK_BYTES = 300 * 1024 * 1024
 HEURE = os.environ.get("FRICHESCORE_MAJ_HEURE", "02:00")  # heure de la mise à jour quotidienne (fuseau FRICHESCORE_FUSEAU)
 # Couverture nationale : l'inventaire complet est relu chaque nuit, puis chaque source est rafraîchie à son rythme
 # (au plus vite pour les nouvelles friches), dans un budget de temps ; ce qui reste est repris la nuit suivante.
-FREQUENCE_JOURS = {"georisques": 7, "sites": 30, "dvf": 30, "communes": 30}
+FREQUENCE_JOURS = {"georisques": 7, "transports": 30, "ensoleillement": 90, "urbanisme": 30, "risques": 30,
+                   "dvf": 30, "communes": 30}
 for _k in FREQUENCE_JOURS:
     FREQUENCE_JOURS[_k] = int(os.environ.get(f"FRICHESCORE_FREQ_{_k.upper()}", FREQUENCE_JOURS[_k]))
 DUREE_MAX_H = float(os.environ.get("FRICHESCORE_MAJ_DUREE_MAX", "5"))
-LOTS = {"georisques": 60, "sites": 30, "dvf": 25, "communes": 60}  # taille d'un lot entre deux vérifications du budget
+# taille d'un lot entre deux vérifications du budget (et entre deux enregistrements de la progression)
+LOTS = {"georisques": 60, "transports": 40, "ensoleillement": 200, "urbanisme": 40, "risques": 40, "dvf": 25,
+        "communes": 60}
 DEFAUT = {"actif": True, "heure": HEURE, "couverture": "nationale", "mode": "apis", "departements": [], "rafraichir_fichiers": True,
           "pack_url": "", "publier_packs": False, "signaux_bodacc": True}
 
@@ -135,24 +138,33 @@ def etat() -> dict:
 # ------------------------------------------------------------------ étapes et fraîcheur
 ETAPES = [  # (clé, libellé, mots qui rattachent un message d'erreur à l'étape)
     ("cartofriches", "Inventaire des friches (Cartofriches)", ("cartofriches", "département", "pack")),
-    ("georisques", "Pollution et risques (Géorisques)", ("géorisques", "georisques", "basol", "basias", "icpe", "sis")),
+    ("georisques", "Pollution des sols (Géorisques : BASOL, CASIAS, SIS, ICPE)", ("basol", "basias", "casias", "icpe", "sis",
+                                                                                   "géorisques —", "georisques —")),
     ("dvf", "Prix et transactions (DVF)", ("dvf",)),
     ("communes", "Indicateurs communaux (INSEE, LOVAC, SITADEL, zonage, ENAF)",
      ("commune", "lovac", "sitadel", "zonage", "enaf", "api géo", "insee", "bpe", "data.gouv")),
-    ("sites", "Indicateurs de site (gare, transports, ensoleillement, PLU)",
-     ("gare", "sncf", "overpass", "openstreetmap", "pvgis", "gpu", "plu", "zone humide", "zones humides", "adresse")),
+    ("transports", "Gares et transports collectifs (SNCF, OpenStreetMap)", ("transports", "gare", "sncf", "overpass", "openstreetmap")),
+    ("ensoleillement", "Ensoleillement (PVGIS)", ("pvgis", "ensoleillement")),
+    ("urbanisme", "Urbanisme, espaces protégés, milieux humides (PLU, INPN)", ("urbanisme", "nature", "milieux humides",
+                                                                            "zone humide", "gpu", "plu")),
+    ("risques", "Risques naturels (Géorisques)", ("risques", "gaspar")),
     ("bodacc", "Signaux BODACC (entreprises propriétaires)", ("bodacc",)),
 ]
+
+
+ORDRE_CLASSEMENT = ("risques", "transports", "ensoleillement", "urbanisme", "bodacc", "dvf", "georisques", "communes",
+                    "cartofriches")
 
 
 def _etapes(res: dict) -> list[dict]:
     erreurs = list(res.get("erreurs") or [])
     par = {k: [] for k, _, _ in ETAPES}
     autres = []
+    mots_de = {k: mots for k, _, mots in ETAPES}
     for e in erreurs:
         low = e.lower()
-        for k, _, mots in ETAPES:
-            if any(m in low for m in mots):
+        for k in ORDRE_CLASSEMENT:  # du plus spécifique au plus général (« risques de la commune » : risques)
+            if k in mots_de and any(re.search(r"(?<!\w)" + re.escape(m), low) for m in mots_de[k]):
                 par[k].append(e)
                 break
         else:
@@ -420,7 +432,8 @@ def _a_faire(source: str, items: list[str], now_: datetime) -> list[str]:
     return jamais + [x for _, x in sorted(vieux)]
 
 
-def _lot_georisques(ids: list[str]) -> list[str]:
+def _lot_georisques(ids: list[str]) -> tuple[list[str], list[str]]:
+    """Retourne (messages, friches rafraîchies) : une friche en échec n'est pas marquée, elle sera retentée."""
     from concurrent.futures import ThreadPoolExecutor
     from .ingest import connectors as K
     erreurs = []
@@ -436,10 +449,13 @@ def _lot_georisques(ids: list[str]) -> list[str]:
             db.update_friche_values(sid, maj)
         return [e if "orisques" in e else f"Géorisques — {e}" for e in errs]
 
+    faits = []
     with ThreadPoolExecutor(max_workers=6) as ex:
         for sid, errs in zip(recs, ex.map(un, list(recs))):
             erreurs += [f"{sid} : {e}" for e in errs]
-    return erreurs
+            if not errs:
+                faits.append(sid)
+    return erreurs, faits
 
 
 def _lot_dvf(codes: list[str]) -> list[str]:
@@ -469,41 +485,80 @@ def _maj_nationale(r: dict, progress, echeance: float) -> dict:
                               "les friches déjà connues restent à jour, nouvel essai la nuit prochaine")
     now_ = maintenant()
     communes_cf = _communes_cartofriches()
-    cf_ids = [sid for sid, o in db.friche_origins().items() if o == "cartofriches"]
-    reelles = [sid for sid, o in db.friche_origins().items() if not str(o).startswith("demo")]
+    origines = db.friche_origins()
+    cf_ids = [sid for sid, o in origines.items() if o == "cartofriches"]
+    reelles = [sid for sid, o in origines.items() if not str(o).startswith("demo")]
     codes = sorted(set(db.real_friche_communes()) | set(communes_cf))
-    files = {
-        "georisques": (_a_faire("georisques", cf_ids, now_), _lot_georisques),
-        "sites": (_a_faire("sites", reelles, now_), lambda ids: service.enrich_sites(ids, True, None).get("erreurs", [])),
-        "communes": (_a_faire("communes", codes, now_),
-                     lambda cs: service.enrich_communes(cs, None, bool(r.get("rafraichir_fichiers"))).get("erreurs", [])),
-        "dvf": (_a_faire("dvf", codes, now_), _lot_dvf),
+    from .ingest.site import Disjoncteur
+    disj = Disjoncteur()  # un service public en panne est mis de côté pour la nuit, pas attendu à chaque friche
+
+    def partie(nom):
+        def fn(ids):
+            rep = service.enrich_sites(ids, True, None, [nom], disj)
+            rate = set(rep.get("echecs_ids") or [])
+            return rep.get("erreurs", []), [x for x in ids if x not in rate]
+        return fn
+
+    def tout_fait(fn):
+        def g(items):
+            return fn(items) or [], items
+        return g
+
+    def communes_fn(cs):
+        return service.enrich_communes(cs, None, bool(r.get("rafraichir_fichiers"))).get("erreurs", []), cs
+
+    sources = {
+        "georisques": (cf_ids, _lot_georisques),
+        "transports": (reelles, partie("transports")),
+        "ensoleillement": (reelles, partie("ensoleillement")),
+        "urbanisme": (reelles, partie("urbanisme")),
+        "risques": (reelles, partie("risques")),
+        "communes": (codes, communes_fn),
+        "dvf": (codes, tout_fait(_lot_dvf)),
     }
-    totaux = {"georisques": len(cf_ids), "sites": len(reelles), "communes": len(codes), "dvf": len(codes)}
-    faits = {k: 0 for k in files}
-    pos = {k: 0 for k in files}
-    actif = True
-    while actif and time.time() < echeance:  # tourniquet : chaque source avance à chaque tour
-        actif = False
-        for src, (todo, fn) in files.items():
-            if pos[src] >= len(todo) or time.time() >= echeance:
-                continue
-            actif = True
-            lot = todo[pos[src]: pos[src] + LOTS[src]]
-            pos[src] += len(lot)
-            if progress:
-                progress(f"Rotation {src} : {faits[src] + len(lot)} / {len(todo)}", faits[src], len(todo))
+    etat = {src: {"faits": 0, "vus": 0, "todo": _a_faire(src, items, now_), "total": len(items), "erreurs": []}
+            for src, (items, _fn) in sources.items()}
+    verrou = threading.Lock()
+
+    def avancement():
+        if progress:
+            with verrou:
+                fait = sum(e["vus"] for e in etat.values())
+                total = sum(len(e["todo"]) for e in etat.values())
+                txt = " · ".join(f"{k} {e['vus']}/{len(e['todo'])}" for k, e in etat.items() if e["todo"])
+            progress(f"Rotation : {txt or 'tout est à jour'}", fait, total)
+
+    def tourner(src):
+        """Chaque source avance dans son propre fil : une source lente (serveur public saturé) ne bloque pas les autres."""
+        fn, e = sources[src][1], etat[src]
+        for k in range(0, len(e["todo"]), LOTS[src]):
+            if time.time() >= echeance:
+                break
+            lot = e["todo"][k: k + LOTS[src]]
             try:
-                errs = fn(lot) or []
-            except Exception as e:  # noqa: BLE001 — un lot en échec n'arrête pas les autres sources
-                errs = [f"{src} — lot en échec ({type(e).__name__})"]
-                lot = []
-            res["erreurs"] += errs[:20]
-            db.suivi_set(src, lot)  # progression enregistrée lot par lot : un arrêt ne fait rien perdre
-            faits[src] += len(lot)
-    for src, (todo, _fn) in files.items():
-        res["rotation"][src] = {"traites": faits[src], "restants": max(0, len(todo) - pos[src]), "total": totaux[src],
+                errs, faits = fn(lot)
+            except Exception as ex:  # noqa: BLE001 — un lot en échec n'arrête pas la source
+                errs, faits = [f"{src} — lot en échec ({type(ex).__name__})"], []
+            db.suivi_set(src, list(faits))  # progression enregistrée lot par lot : un arrêt ne fait rien perdre
+            with verrou:
+                e["vus"] += len(lot)
+                e["faits"] += len(faits)
+                place = 20 - len(e["erreurs"])  # au plus 20 messages par source dans le journal
+                if place > 0:
+                    e["erreurs"] += errs[:place]
+            avancement()
+
+    avancement()
+    fils = [threading.Thread(target=tourner, args=(src,), name=f"maj-{src}", daemon=True) for src in sources]
+    for f in fils:
+        f.start()
+    for f in fils:
+        f.join(max(1.0, echeance - time.time() + 600))  # marge : le lot en cours se termine proprement
+    for src, e in etat.items():
+        res["erreurs"] += e["erreurs"]
+        res["rotation"][src] = {"traites": e["faits"], "restants": max(0, len(e["todo"]) - e["faits"]), "total": e["total"],
                                 "frequence_jours": FREQUENCE_JOURS[src]}
+    res["services_reportes"] = sorted(disj.coupes)
     res["budget_atteint"] = time.time() >= echeance and any(v["restants"] for v in res["rotation"].values())
     res["communes"] = len(codes)
     return res

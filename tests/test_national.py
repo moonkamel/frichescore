@@ -82,11 +82,16 @@ def test_rotation_sous_budget_et_reprise(base, tmp_path, monkeypatch):
     p = _csv(tmp_path, lignes)
     monkeypatch.setattr(national, "fichier", lambda refresh=False: (p, {"date": "2026-10-01"}))
     vus = {"georisques": [], "sites": [], "communes": [], "dvf": []}
-    monkeypatch.setattr(maj, "_lot_georisques", lambda ids: vus["georisques"].extend(ids) or [])
+    monkeypatch.setattr(maj, "_lot_georisques", lambda ids: (vus["georisques"].extend(ids) or [], ids))
     monkeypatch.setattr(maj, "_lot_dvf", lambda cs: vus["dvf"].extend(cs) or [])
-    monkeypatch.setattr(service, "enrich_sites", lambda ids, *a, **k: vus["sites"].extend(ids) or {"erreurs": []})
+
+    def sites(ids, adresse, prog, parties, disj):
+        vus["sites"].extend((parties[0], x) for x in ids)
+        # le service de transports échoue pour CF-2 : cette friche sera retentée, les autres sont marquées
+        return {"erreurs": [], "echecs_ids": ["CF-2"] if parties == ["transports"] else []}
+    monkeypatch.setattr(service, "enrich_sites", sites)
     monkeypatch.setattr(service, "enrich_communes", lambda cs, *a, **k: vus["communes"].extend(cs) or {"erreurs": []})
-    monkeypatch.setattr(maj, "LOTS", {"georisques": 3, "sites": 3, "dvf": 3, "communes": 3})
+    monkeypatch.setattr(maj, "LOTS", {k: 3 for k in maj.FREQUENCE_JOURS})
     # budget épuisé d'entrée : rien n'est traité, tout est reporté (« en rotation », pas une erreur)
     res = maj._maj_nationale(maj.reglages(), None, time.time() - 1)
     assert vus["georisques"] == [] and res["rotation"]["georisques"]["restants"] == 7 and res["budget_atteint"]
@@ -98,11 +103,14 @@ def test_rotation_sous_budget_et_reprise(base, tmp_path, monkeypatch):
     assert sorted(vus["georisques"]) == sorted(f"CF-{i}" for i in range(1, 8))
     assert res["rotation"]["georisques"] == {"traites": 7, "restants": 0, "total": 7, "frequence_jours": 7}
     assert "59350" in vus["dvf"] and "59350" in vus["communes"]
-    # nuit suivante : rien n'est dû avant la fin du cycle
+    assert {p for p, _ in vus["sites"]} == {"transports", "ensoleillement", "urbanisme", "risques"}
+    assert res["rotation"]["transports"]["traites"] == 6 and res["rotation"]["transports"]["restants"] == 1
+    # nuit suivante : rien n'est dû avant la fin du cycle, sauf la friche en échec
     for k in vus:
         vus[k].clear()
     res = maj._maj_nationale(maj.reglages(), None, time.time() + 60)
     assert vus["georisques"] == [] and res["rotation"]["georisques"]["traites"] == 0
+    assert vus["sites"] == [("transports", "CF-2")]
     # une friche jamais traitée passe avant les plus anciennes
     with db.conn() as c:
         c.execute("UPDATE maj_suivi SET fait_le = '2020-01-01T00:00:00' WHERE cle = 'georisques:CF-3'")
@@ -136,3 +144,55 @@ def test_cache_d_evaluation_borne(monkeypatch):
     for rec in list(db.load_sites({"type": "tout"}).values())[:12]:
         engine.evaluate_site(rec)
     assert len(engine._CACHE) <= 5
+
+
+def test_une_source_lente_ne_bloque_pas_les_autres(base, tmp_path, monkeypatch):
+    p = _csv(tmp_path, [f"{i};Friche {i};59350;Lille;5000;industrielle;BASIAS;{704000 + i};7059000\n" for i in range(1, 4)])
+    monkeypatch.setattr(national, "fichier", lambda refresh=False: (p, {}))
+    vus = []
+    monkeypatch.setattr(maj, "_lot_georisques", lambda ids: (vus.extend(ids) or [], ids))
+    monkeypatch.setattr(maj, "_lot_dvf", lambda cs: [])
+    monkeypatch.setattr(service, "enrich_communes", lambda cs, *a, **k: {"erreurs": []})
+
+    def lent(ids, adresse, prog, parties, disj):
+        time.sleep(1.5)  # serveur public saturé
+        return {"erreurs": [], "echecs_ids": []}
+    monkeypatch.setattr(service, "enrich_sites", lent)
+    t0 = time.time()
+    res = maj._maj_nationale(maj.reglages(), None, time.time() + 0.5)
+    assert sorted(vus) == ["CF-1", "CF-2", "CF-3"]  # Géorisques a avancé pendant que les indicateurs de site attendaient
+    assert time.time() - t0 < 4 and res["rotation"]["georisques"]["restants"] == 0
+
+
+def test_disjoncteur():
+    from app.ingest.site import Disjoncteur
+    d = Disjoncteur(seuil=3)
+    for _ in range(2):
+        d.echec("overpass")
+    d.succes("overpass")
+    d.echec("overpass")
+    assert not d.ouvert("overpass")  # un succès remet le compteur à zéro
+    d.echec("overpass")
+    d.echec("overpass")
+    assert d.ouvert("overpass")
+
+
+def test_overpass_en_panne_n_est_pas_attendu_a_chaque_commune(monkeypatch):
+    from app.ingest import site as S_
+    from app.scoring.record import Record
+    appels = []
+
+    def panne(bbox):
+        appels.append(bbox)
+        raise K.ConnectorError("Overpass : serveurs surchargés")
+    monkeypatch.setattr(S_, "fetch_stops", panne)
+    monkeypatch.setattr(S_, "load_stations", lambda refresh=False: ([], {}))
+    monkeypatch.setattr(S_.time, "sleep", lambda s: None)
+    recs = []
+    for i in range(12):
+        r = Record()
+        r.values.update({"id": f"CF-{i}", "lat": 50.6 + i / 100, "lon": 3.0, "code_insee": f"59{i:03d}"})
+        recs.append(r)
+    _out, rep = S_.enrich_sites(recs, True, None, ["transports"])
+    assert len(appels) == 4  # disjoncteur ouvert après 4 échecs d'affilée
+    assert len(rep["echecs_ids"]) == 12 and rep["coupes"] == ["transports collectifs (OpenStreetMap)"]

@@ -404,13 +404,54 @@ def fetch_zones_humides(lat: float, lon: float, marge_m: float = 30) -> tuple[di
 
 
 # ---------------------------------------------------------- orchestration
-def enrich_sites(recs: list, adresse: bool = True, progress=None) -> tuple[dict[str, dict], dict]:
+PARTIES = ("transports", "ensoleillement", "urbanisme", "risques")
+
+
+class Disjoncteur:
+    """Met un service de côté après `seuil` échecs d'affilée (serveur public saturé ou en panne) : on n'attend pas
+    son délai maximal à chaque friche. Le service est retenté au prochain passage (la nuit suivante)."""
+
+    def __init__(self, seuil: int = 4):
+        self.seuil, self.echecs, self.coupes = seuil, {}, set()
+
+    def ouvert(self, service: str) -> bool:
+        return service in self.coupes
+
+    def echec(self, service: str) -> None:
+        self.echecs[service] = self.echecs.get(service, 0) + 1
+        if self.echecs[service] >= self.seuil:
+            self.coupes.add(service)
+
+    def succes(self, service: str) -> None:
+        self.echecs[service] = 0
+
+
+def enrich_sites(recs: list, adresse: bool = True, progress=None, parties=None,
+                 disj: Disjoncteur | None = None) -> tuple[dict[str, dict], dict]:
     """Calcule les indicateurs de site. `recs` : Records avec id, lat, lon, code_insee.
-    Retourne ({id: {clé: (valeur, Provenance)}}, rapport)."""
+    `parties` : sous-ensemble de PARTIES (toutes par défaut). Retourne ({id: {clé: (valeur, Provenance)}}, rapport) ;
+    rapport["echecs_ids"] liste les friches dont une partie demandée n'a pas pu être obtenue (à retenter)."""
+    parties = set(parties or PARTIES)
+    disj = disj or Disjoncteur()
     today = date.today().isoformat()
     sites = [r for r in recs if r.has("lat") and r.has("lon")]
     out: dict[str, dict] = {r.get("id"): {} for r in sites}
-    rep = {"sites": len(sites), "indicateurs": {}, "erreurs": [], "sources": {}}
+    echecs: set = set()
+    rep = {"sites": len(sites), "indicateurs": {}, "erreurs": [], "sources": {}, "echecs_ids": [], "coupes": []}
+
+    def note(err: str) -> None:
+        if len(rep["erreurs"]) < 300:
+            rep["erreurs"].append(err)
+
+    def coupe(service: str, ids) -> bool:
+        """True si le service est mis de côté : les friches concernées seront retentées."""
+        if disj.ouvert(service):
+            echecs.update(ids)
+            if service not in rep["coupes"]:
+                rep["coupes"].append(service)
+                note(f"{service} : service indisponible (échecs répétés), reporté au prochain passage")
+            return True
+        return False
 
     def tick(e, f=0, t=0):
         if progress:
@@ -420,6 +461,19 @@ def enrich_sites(recs: list, adresse: bool = True, progress=None) -> tuple[dict[
         out[sid][k] = (v, p)
         rep["indicateurs"][k] = rep["indicateurs"].get(k, 0) + 1
 
+    if "transports" in parties:
+        _transports(sites, today, tick, put, note, coupe, disj, echecs, rep)
+    if "ensoleillement" in parties:
+        _ensoleillement(sites, today, tick, put, note, coupe, disj, echecs)
+    if "urbanisme" in parties:
+        _urbanisme(sites, today, tick, put, note, coupe, disj, echecs)
+    if "risques" in parties:
+        _risques(sites, adresse, today, tick, put, note, coupe, disj, echecs)
+    rep["echecs_ids"] = sorted(echecs)
+    return out, rep
+
+
+def _transports(sites, today, tick, put, note, coupe, disj, echecs, rep):
     # Gares SNCF
     tick("Gares SNCF", 0, 1)
     stations = []
@@ -427,7 +481,7 @@ def enrich_sites(recs: list, adresse: bool = True, progress=None) -> tuple[dict[
         stations, meta = load_stations()
         rep["sources"]["gares"] = {k: meta.get(k) for k in ("dataset", "gares", "telecharge_le")}
     except K.ConnectorError as e:
-        rep["erreurs"].append(f"Gares SNCF : {e.message} — repli sur les gares OpenStreetMap")
+        note(f"Gares SNCF : {e.message} — repli sur les gares OpenStreetMap")
     # Arrêts OSM, une requête par commune
     by_com: dict[str, list] = {}
     for r in sites:
@@ -436,11 +490,15 @@ def enrich_sites(recs: list, adresse: bool = True, progress=None) -> tuple[dict[
         tick(f"Transports collectifs (OpenStreetMap) : {code}", i, len(by_com))
         lats, lons = [r.get("lat") for r in rs], [r.get("lon") for r in rs]
         bbox = (min(lats) - 0.012, min(lons) - 0.018, max(lats) + 0.012, max(lons) + 0.018)
-        try:
-            stops = fetch_stops(bbox)
-        except K.ConnectorError as e:
-            rep["erreurs"].append(f"{code} : transports collectifs — {e.message}")
-            stops = None
+        stops = None
+        if not coupe("transports collectifs (OpenStreetMap)", [r.get("id") for r in rs]):
+            try:
+                stops = fetch_stops(bbox)
+                disj.succes("transports collectifs (OpenStreetMap)")
+            except K.ConnectorError as e:
+                disj.echec("transports collectifs (OpenStreetMap)")
+                note(f"{code} : transports collectifs — {e.message}")
+                echecs.update(r.get("id") for r in rs)
         for r in rs:
             sid, la, lo = r.get("id"), r.get("lat"), r.get("lon")
             if stops is not None:
@@ -458,20 +516,32 @@ def enrich_sites(recs: list, adresse: bool = True, progress=None) -> tuple[dict[
                 g2, d2 = nearest(trains, la, lo)
                 if g2 is not None:
                     put(sid, "distance_gare_km", round(d2, 2), Provenance(OSM, today, "moyen", f"gare la plus proche : {g2['nom']}"))
-        time.sleep(1.0)  # politesse envers le serveur public Overpass
+        if stops is not None:
+            time.sleep(1.0)  # politesse envers le serveur public Overpass
+
+
+def _ensoleillement(sites, today, tick, put, note, coupe, disj, echecs):
     # PVGIS par carreau de 0,1°
     cells: dict[tuple, list] = {}
     for r in sites:
         cells.setdefault((round(r.get("lat"), 1), round(r.get("lon"), 1)), []).append(r)
     for i, (cell, rs) in enumerate(cells.items()):
         tick("Ensoleillement (PVGIS)", i, len(cells))
+        if coupe("ensoleillement (PVGIS)", [r.get("id") for r in rs]):
+            continue
         try:
             h, _d = fetch_pvgis(cell[0], cell[1])
+            disj.succes("ensoleillement (PVGIS)")
             for r in rs:
                 put(r.get("id"), "irradiation_kwh_m2", round(h), Provenance("PVGIS 5.3 — Commission européenne (JRC)", today,
                                                                             "eleve", "plan incliné optimal, carreau de 0,1°"))
         except K.ConnectorError as e:
-            rep["erreurs"].append(f"PVGIS {cell} : {e.message}")
+            disj.echec("ensoleillement (PVGIS)")
+            echecs.update(r.get("id") for r in rs)
+            note(f"PVGIS {cell} : {e.message}")
+
+
+def _urbanisme(sites, today, tick, put, note, coupe, disj, echecs):
     # Urbanisme, espaces naturels protégés, milieux humides : 3 sources par site, 4 sites en parallèle
     today_p = {
         "gpu": lambda: Provenance("Géoportail de l'urbanisme — API Carto IGN", today, "eleve", "zone du document d'urbanisme au point"),
@@ -486,9 +556,14 @@ def enrich_sites(recs: list, adresse: bool = True, progress=None) -> tuple[dict[
         res, errs = {}, []
         la, lo = r.get("lat"), r.get("lon")
         for name, fn in (("urbanisme", fetch_gpu), ("nature", fetch_nature), ("milieux humides", fetch_zones_humides)):
+            if coupe(name, [r.get("id")]):
+                continue
             try:
                 res[name] = fn(la, lo)[0]
+                disj.succes(name)
             except K.ConnectorError as e:
+                disj.echec(name)
+                echecs.add(r.get("id"))
                 errs.append(f"{r.get('id')} : {name} — {e.message}")
         return r, res, errs
     done = 0
@@ -498,8 +573,8 @@ def enrich_sites(recs: list, adresse: bool = True, progress=None) -> tuple[dict[
             if done % 5 == 0 or done == len(sites):
                 tick("Urbanisme, Natura 2000 / ZNIEFF, milieux humides", done, len(sites))
             sid = r.get("id")
-            if len(rep["erreurs"]) < 300:
-                rep["erreurs"] += errs
+            for e in errs:
+                note(e)
             u = res.get("urbanisme") or {}
             if "plu_zone" in u:
                 put(sid, "plu_zone", u["plu_zone"], today_p["gpu"]())
@@ -511,33 +586,41 @@ def enrich_sites(recs: list, adresse: bool = True, progress=None) -> tuple[dict[
                 put(sid, k, v, today_p["nature"]())
             if "zone_humide" in (res.get("milieux humides") or {}):
                 put(sid, "zone_humide", res["milieux humides"]["zone_humide"], today_p["zh"]())
-    # Risques
+
+
+def _risques(sites, adresse, today, tick, put, note, coupe, disj, echecs):
     gaspar_cache: dict[str, dict | None] = {}
     for i, r in enumerate(sites):
         tick("Risques naturels (Géorisques)", i, len(sites))
         sid = r.get("id")
         vals, src, conf = None, None, None
-        if adresse:
+        if adresse and not coupe("rapport de risques (Géorisques)", []):
             try:
                 vals, _ = fetch_risques_adresse(r.get("lat"), r.get("lon"))
+                disj.succes("rapport de risques (Géorisques)")
                 src, conf = "Rapport de risques à l'adresse — Géorisques", "eleve"
             except K.ConnectorError as e:
-                if len(rep["erreurs"]) < 200:
-                    rep["erreurs"].append(f"{sid} : rapport de risques — {e.message} (repli sur la commune)")
+                disj.echec("rapport de risques (Géorisques)")
+                note(f"{sid} : rapport de risques — {e.message} (repli sur la commune)")
             time.sleep(1.05)  # limite annoncée : 1 appel par seconde
         if vals is None and r.get("code_insee"):
             code = r.get("code_insee")
             if code not in gaspar_cache:
+                if coupe("risques de la commune (GASPAR)", [sid]):
+                    continue
                 try:
                     gaspar_cache[code] = fetch_risques_commune(code)[0]
+                    disj.succes("risques de la commune (GASPAR)")
                 except K.ConnectorError as e:
+                    disj.echec("risques de la commune (GASPAR)")
                     gaspar_cache[code] = None
-                    rep["erreurs"].append(f"{code} : risques de la commune (GASPAR) — {e.message}")
+                    note(f"{code} : risques de la commune (GASPAR) — {e.message}")
             vals = gaspar_cache[code]
             src, conf = "Risques recensés sur la commune — Géorisques (GASPAR)", "moyen"
+        if vals is None:
+            echecs.add(sid)
         for k, v in (vals or {}).items():
             put(sid, k, v, Provenance(src, today, conf))
-    return out, rep
 
 
 def test_site(lat: float, lon: float, code_insee: str) -> dict:

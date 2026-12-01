@@ -243,15 +243,21 @@ sauvegarde et date des données de chaque source. API : `GET /api/fraicheur`.
 
    | Source | Rythme | Échelle |
    |---|---|---|
-   | Géorisques (BASOL, BASIAS/CASIAS, SIS, ICPE) | 7 jours | chaque friche |
-   | Indicateurs de site (gare, transports, ensoleillement, risques, PLU, zones humides) | 30 jours | chaque friche |
+   | Pollution des sols : Géorisques (BASOL, CASIAS, SIS, ICPE) | 7 jours | chaque friche |
+   | Gares et transports collectifs (SNCF, OpenStreetMap) | 30 jours | chaque friche |
+   | Urbanisme, espaces protégés, milieux humides (PLU, INPN) | 30 jours | chaque friche |
+   | Risques naturels (Géorisques) | 30 jours | chaque friche |
+   | Ensoleillement (PVGIS) | 90 jours | chaque friche |
    | DVF (prix et transactions) | 30 jours | chaque commune portant une friche |
    | Indicateurs communaux (INSEE, LOVAC, SITADEL, zonage ABC, ENAF) | 30 jours | chaque commune portant une friche |
    | Signaux BODACC | chaque nuit | SIREN connus |
 
    Le travail se fait dans un **budget de 5 heures par nuit** (`FRICHESCORE_MAJ_DUREE_MAX`). La progression est
    enregistrée lot par lot : ce qui n'a pas été traité reprend la nuit suivante, et un arrêt du serveur ne fait rien
-   perdre. Les rythmes se règlent avec `FRICHESCORE_FREQ_GEORISQUES`, `_SITES`, `_DVF` et `_COMMUNES` (en jours).
+   perdre. **Chaque source avance dans son propre fil** : un serveur public lent (OpenStreetMap est souvent saturé)
+   ne bloque pas les autres. Un service qui échoue plusieurs fois d'affilée est mis de côté pour la nuit, et ses
+   friches sont retentées la nuit suivante. Les rythmes se règlent avec `FRICHESCORE_FREQ_GEORISQUES`,
+   `_TRANSPORTS`, `_URBANISME`, `_RISQUES`, `_ENSOLEILLEMENT`, `_DVF` et `_COMMUNES` (en jours).
    **La première fois**, la base nationale complète demande plusieurs nuits avant que toutes les sources soient
    renseignées pour toutes les friches. Le panneau de fraîcheur affiche chaque nuit ce qui a été traité et ce qui
    reste (statut « en rotation », qui n'est pas une erreur).
