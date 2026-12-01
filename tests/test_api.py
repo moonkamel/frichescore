@@ -199,7 +199,7 @@ def test_indicateurs_de_site_enregistres(c, monkeypatch):
         r.set(k, v, p)
     db.upsert_friche(r, "cartofriches")
     q = Provenance("OpenStreetMap", "2026-11-26", "moyen")
-    monkeypatch.setattr(SI, "enrich_sites", lambda recs, adresse=True, progress=None: (
+    monkeypatch.setattr(SI, "enrich_sites", lambda recs, adresse=True, progress=None, parties=None, disj=None: (
         {x.get("id"): {"desserte_tc": ("forte", q), "distance_gare_km": (2.2, q)} for x in recs},
         {"sites": len(recs), "indicateurs": {"desserte_tc": len(recs)}, "erreurs": [], "sources": {}}))
     rep = service.enrich_sites(["CF-SITE-1"])
@@ -211,7 +211,7 @@ def test_indicateurs_de_site_enregistres(c, monkeypatch):
 def test_route_enrichissement_sites_accessible(c, monkeypatch):
     """Régression : /api/sites/enrichir était capturée par /api/sites/{sid}."""
     from app import service
-    monkeypatch.setattr(service, "enrich_sites", lambda ids=None, adresse=True, progress=None: {"sites": 0, "indicateurs": {}, "erreurs": []})
+    monkeypatch.setattr(service, "enrich_sites", lambda ids=None, adresse=True, progress=None, parties=None, disj=None: {"sites": 0, "indicateurs": {}, "erreurs": []})
     r = c.post("/api/enrichir/sites", json={})
     assert r.status_code == 200 and "id" in r.json()
 
