@@ -46,6 +46,12 @@ DATASETS = {
             "prefer": [r"commune", r"denombrement", r"ensemble"],
             "avoid": [r"geolocalis", r"\bxy\b", r"dictionnaire", r"documentation", r"metadonn", r"variables", r"iris", r"departement",
                       r"region", r"evolution"]},
+    "cartofriches": {"slug": os.environ.get("CARTOFRICHES_DATASET", "sites-references-dans-cartofriches"),
+                     "label": "Inventaire national des friches (Cartofriches, Cerema)",
+                     "slugs_secours": ["61892a26c94e39bde1dbf7ac"], "organisation": "cerema",
+                     "recherche": "sites references dans cartofriches",
+                     "prefer": [r"friche", r"cartofriches", r"site"],
+                     "avoid": [r"gpkg", r"geopackage", r"dictionnaire", r"documentation", r"m[ée]tadonn", r"notice", r"\.pdf"]},
     "sitadel": {"slug": "logements-autorises-et-commences-series-mensuelles-communales-en-date-de-prise-en-compte",
                 "label": "SITADEL (logements autorisés)", "prefer": [r"commun"], "avoid": [r"dictionnaire", r"documentation", r"m[ée]tadonn"]},
 }

@@ -168,7 +168,7 @@ def _usage(u):
 def meta():
     return {"usages": C.USAGES, "dimensions": C.DIMENSIONS, "profiles": C.PROFILES,
             "presets": {k: v["label"] for k, v in PRESETS.items()}, "stages": service.STAGES,
-            "catalog": service.catalog(), "perimeters": db.perimeters(),
+            "catalog": service.catalog(), "perimeters": db.perimeters(), "perimetre_max": service.PERIMETRE_MAX,
             "constants": {"confidence_max_penalty": C.CONFIDENCE_MAX_PENALTY, "blocker_cap": C.BLOCKER_CAP,
                           "piegeux_d2_max": C.PIEGEUX_D2_MAX}}
 
@@ -748,6 +748,11 @@ def pack_get(nom: str):
 @app.exception_handler(KeyError)
 async def _introuvable(request, exc):
     return JSONResponse(status_code=404, content={"detail": f"introuvable : {exc}"})
+
+
+@app.exception_handler(service.PerimetreTropLarge)
+async def _trop_large(request, exc):
+    return JSONResponse(status_code=422, content={"detail": str(exc), "perimetre_trop_large": True})
 
 
 @app.exception_handler(PermissionError)

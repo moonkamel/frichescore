@@ -34,7 +34,14 @@ PACK_VERSION = 1
 MAX_PACK_BYTES = 300 * 1024 * 1024
 
 HEURE = os.environ.get("FRICHESCORE_MAJ_HEURE", "02:00")  # heure de la mise à jour quotidienne (fuseau FRICHESCORE_FUSEAU)
-DEFAUT = {"actif": True, "heure": HEURE, "mode": "apis", "departements": [], "rafraichir_fichiers": True,
+# Couverture nationale : l'inventaire complet est relu chaque nuit, puis chaque source est rafraîchie à son rythme
+# (au plus vite pour les nouvelles friches), dans un budget de temps ; ce qui reste est repris la nuit suivante.
+FREQUENCE_JOURS = {"georisques": 7, "sites": 30, "dvf": 30, "communes": 30}
+for _k in FREQUENCE_JOURS:
+    FREQUENCE_JOURS[_k] = int(os.environ.get(f"FRICHESCORE_FREQ_{_k.upper()}", FREQUENCE_JOURS[_k]))
+DUREE_MAX_H = float(os.environ.get("FRICHESCORE_MAJ_DUREE_MAX", "5"))
+LOTS = {"georisques": 60, "sites": 30, "dvf": 25, "communes": 60}  # taille d'un lot entre deux vérifications du budget
+DEFAUT = {"actif": True, "heure": HEURE, "couverture": "nationale", "mode": "apis", "departements": [], "rafraichir_fichiers": True,
           "pack_url": "", "publier_packs": False, "signaux_bodacc": True}
 
 
@@ -90,6 +97,11 @@ def enregistrer(data: dict) -> dict:
             erreurs.append("l'adresse du serveur de packs doit commencer par http:// ou https://")
         else:
             r["pack_url"] = u
+    if "couverture" in data:
+        if data["couverture"] in ("nationale", "suivie"):
+            r["couverture"] = data["couverture"]
+        else:
+            erreurs.append("couverture attendue : nationale ou suivie")
     for k in ("rafraichir_fichiers", "publier_packs", "signaux_bodacc"):
         if k in data:
             r[k] = bool(data[k])
@@ -151,14 +163,27 @@ def _etapes(res: dict) -> list[dict]:
             continue
         err = par[k]
         detail = ""
-        if k == "cartofriches":
+        rot = (res.get("rotation") or {}).get(k)
+        if k == "cartofriches" and res.get("mode") == "national":
+            detail = (f"{res.get('importees', 0):,} friches dans l'inventaire national".replace(",", " ")
+                      + (f" (millésime {res['millesime']})" if res.get("millesime") else "")
+                      + (f", {res['nb_nouvelles_inventaire']} nouvelle(s)" if res.get("nb_nouvelles_inventaire") else ""))
+        elif k == "cartofriches":
             detail = (f"{res.get('communes_interrogees', res.get('communes', 0))} commune(s) interrogée(s), "
                       f"{res.get('importees', 0)} friche(s) à jour") if res.get("mode") != "pack" else \
                 f"{len(res.get('packs') or {})} pack(s) importé(s)"
+        elif rot:
+            unite = "commune(s)" if k in ("communes", "dvf") else "friche(s)"
+            detail = (f"{rot['traites']:,} {unite} rafraîchie(s) cette nuit".replace(",", " ")
+                      + (f", {rot['restants']:,} en attente (reprise la nuit prochaine)".replace(",", " ") if rot["restants"]
+                         else f", tout est à jour (cycle de {rot['frequence_jours']} jours)"))
         elif k == "bodacc":
             b = res["bodacc"]
             detail = f"{b.get('sirens', 0)} SIREN suivis, {b.get('nouveaux', 0)} nouvelle(s) annonce(s)"
-        out.append({"cle": k, "libelle": lbl, "etat": "partiel" if err else "ok", "detail": detail,
+        etat = "partiel" if err else "ok"
+        if rot and rot["restants"] and not err:
+            etat = "en_cours"  # rotation inachevée : ce n'est pas une erreur, la suite est planifiée
+        out.append({"cle": k, "libelle": lbl, "etat": etat, "detail": detail,
                     "erreurs": err[:8], "nb_erreurs": len(err)})
     if autres:
         out.append({"cle": "autres", "libelle": "Autres messages", "etat": "partiel", "detail": "", "erreurs": autres[:8],
@@ -299,7 +324,12 @@ def executer(progress=None, declencheur: str = "manuel", reglages_: dict | None 
         from . import signaux as SG
         avant = _instantane()
         valeurs_avant = SG.valeurs(db.load_sites({"type": "tout"}))
-        res = _maj_packs(r, progress) if r["mode"] == "pack" else _maj_apis(r, progress)
+        if r["mode"] == "pack":
+            res = _maj_packs(r, progress)
+        elif r.get("couverture", "nationale") == "nationale":
+            res = _maj_nationale(r, progress, t0 + DUREE_MAX_H * 3600)
+        else:
+            res = _maj_apis(r, progress)
         sites_apres = db.load_sites({"type": "tout"})
         nouveaux = SG.enregistrer(SG.changements(valeurs_avant, SG.valeurs(sites_apres)))
         nouveaux += SG.absentes(res.get("absentes_de_cartofriches") or [])
@@ -368,6 +398,115 @@ def _maj_apis(r: dict, progress) -> dict:
     return {"mode": "apis", "communes": len(codes), "communes_interrogees": len(ok), "importees": rep["importees"],
             "absentes_de_cartofriches": absentes[:50], "nb_absentes": len(absentes),
             "erreurs": erreurs + rep["erreurs"]}
+
+
+# ------------------------------------------------------------------ couverture nationale
+def _a_faire(source: str, items: list[str], now_: datetime) -> list[str]:
+    """Éléments à rafraîchir : jamais traités d'abord (nouvelles friches), puis du plus ancien au plus récent."""
+    fait = db.suivi_get(source)
+    lim = FREQUENCE_JOURS[source] * 86400
+    jamais, vieux = [], []
+    for x in items:
+        d = fait.get(x)
+        if d is None:
+            jamais.append(x)
+        else:
+            try:
+                age = (now_.replace(tzinfo=None) - datetime.fromisoformat(d)).total_seconds()
+            except ValueError:
+                age = lim + 1
+            if age >= lim:
+                vieux.append((d, x))
+    return jamais + [x for _, x in sorted(vieux)]
+
+
+def _lot_georisques(ids: list[str]) -> list[str]:
+    from concurrent.futures import ThreadPoolExecutor
+    from .ingest import connectors as K
+    erreurs = []
+    recs = db.friches_records(ids)
+
+    def un(sid):
+        rec = recs[sid]
+        avant = {k: (rec.values.get(k), rec.prov[k].to_dict() if k in rec.prov else None) for k in rec.values}
+        _, errs = K.enrich_georisques(rec)
+        maj = {k: (rec.values[k], rec.prov[k]) for k in rec.prov
+               if k in rec.values and avant.get(k) != (rec.values[k], rec.prov[k].to_dict())}
+        if maj:
+            db.update_friche_values(sid, maj)
+        return [e if "orisques" in e else f"Géorisques — {e}" for e in errs]
+
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        for sid, errs in zip(recs, ex.map(un, list(recs))):
+            erreurs += [f"{sid} : {e}" for e in errs]
+    return erreurs
+
+
+def _lot_dvf(codes: list[str]) -> list[str]:
+    from .ingest import connectors as K
+    y, erreurs = datetime.now().year, []
+    for code in codes:
+        ind, errs = K.fetch_dvf(code, [y - 4, y - 3, y - 2, y - 1])
+        erreurs += [f"{code} : DVF — {e}" for e in errs if "404" not in e or str(y - 1) not in e]
+        if ind:
+            existing = db.get_commune(code)
+            rec = K.dvf_commune_record(code, ind)
+            db.upsert_commune(code, existing.merged_with(rec) if existing else rec)
+    return erreurs
+
+
+def _maj_nationale(r: dict, progress, echeance: float) -> dict:
+    """Toute la France : inventaire Cartofriches complet, puis rafraîchissement tournant de toutes les sources."""
+    from . import service
+    from .ingest import national
+    res: dict = {"mode": "national", "erreurs": [], "rotation": {}}
+    try:
+        res.update({k: v for k, v in national.importer(progress).items()
+                    if k != "erreurs"})
+        res["nb_nouvelles_inventaire"] = len(res.pop("nouvelles_ids", []))
+    except Exception as e:  # noqa: BLE001 — l'inventaire en cache et la rotation continuent
+        res["erreurs"].append(f"Cartofriches — inventaire national indisponible ({getattr(e, 'message', None) or type(e).__name__}) : "
+                              "les friches déjà connues restent à jour, nouvel essai la nuit prochaine")
+    now_ = maintenant()
+    communes_cf = _communes_cartofriches()
+    cf_ids = [sid for sid, o in db.friche_origins().items() if o == "cartofriches"]
+    reelles = [sid for sid, o in db.friche_origins().items() if not str(o).startswith("demo")]
+    codes = sorted(set(db.real_friche_communes()) | set(communes_cf))
+    files = {
+        "georisques": (_a_faire("georisques", cf_ids, now_), _lot_georisques),
+        "sites": (_a_faire("sites", reelles, now_), lambda ids: service.enrich_sites(ids, True, None).get("erreurs", [])),
+        "communes": (_a_faire("communes", codes, now_),
+                     lambda cs: service.enrich_communes(cs, None, bool(r.get("rafraichir_fichiers"))).get("erreurs", [])),
+        "dvf": (_a_faire("dvf", codes, now_), _lot_dvf),
+    }
+    totaux = {"georisques": len(cf_ids), "sites": len(reelles), "communes": len(codes), "dvf": len(codes)}
+    faits = {k: 0 for k in files}
+    pos = {k: 0 for k in files}
+    actif = True
+    while actif and time.time() < echeance:  # tourniquet : chaque source avance à chaque tour
+        actif = False
+        for src, (todo, fn) in files.items():
+            if pos[src] >= len(todo) or time.time() >= echeance:
+                continue
+            actif = True
+            lot = todo[pos[src]: pos[src] + LOTS[src]]
+            pos[src] += len(lot)
+            if progress:
+                progress(f"Rotation {src} : {faits[src] + len(lot)} / {len(todo)}", faits[src], len(todo))
+            try:
+                errs = fn(lot) or []
+            except Exception as e:  # noqa: BLE001 — un lot en échec n'arrête pas les autres sources
+                errs = [f"{src} — lot en échec ({type(e).__name__})"]
+                lot = []
+            res["erreurs"] += errs[:20]
+            db.suivi_set(src, lot)  # progression enregistrée lot par lot : un arrêt ne fait rien perdre
+            faits[src] += len(lot)
+    for src, (todo, _fn) in files.items():
+        res["rotation"][src] = {"traites": faits[src], "restants": max(0, len(todo) - pos[src]), "total": totaux[src],
+                                "frequence_jours": FREQUENCE_JOURS[src]}
+    res["budget_atteint"] = time.time() >= echeance and any(v["restants"] for v in res["rotation"].values())
+    res["communes"] = len(codes)
+    return res
 
 
 def _communes_cartofriches() -> list[str]:

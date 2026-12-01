@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS organismes (id TEXT PRIMARY KEY, nom TEXT NOT NULL, c
 CREATE TABLE IF NOT EXISTS utilisateurs (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE NOT NULL, nom TEXT,
     organisme_id TEXT, role TEXT NOT NULL, mdp TEXT, actif INTEGER DEFAULT 1, cree_le TEXT, derniere_connexion TEXT);
 CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, utilisateur_id INTEGER, cree_le TEXT, expire_le TEXT);
+CREATE TABLE IF NOT EXISTS maj_suivi (cle TEXT PRIMARY KEY, fait_le TEXT);
 CREATE TABLE IF NOT EXISTS jetons (token_hash TEXT PRIMARY KEY, utilisateur_id INTEGER NOT NULL, type TEXT NOT NULL,
     cree_le TEXT, expire_le TEXT, utilise_le TEXT);
 CREATE TABLE IF NOT EXISTS demandes (id INTEGER PRIMARY KEY AUTOINCREMENT, cree_le TEXT, nom TEXT, email TEXT,
@@ -203,6 +204,29 @@ def upsert_friche(rec: Record, origine: str, org: str | None | bool = False) -> 
     return fid
 
 
+def friches_records(ids: list[str] | None, origine: str | None = None) -> dict[str, Record]:
+    """Fiches de la base commune telles que stockées (sans fusion des indicateurs communaux) : pour les mettre à jour
+    sans perdre ce qu'elles contiennent déjà. ids=None : toutes (filtrées par origine)."""
+    out: dict[str, Record] = {}
+    with conn() as c:
+        if ids is None:
+            q, a = "SELECT id, data FROM friches WHERE org IS NULL", []
+            if origine:
+                q += " AND origine = ?"
+                a.append(origine)
+            rows = c.execute(q, a).fetchall()
+        else:
+            rows = []
+            ids = [str(x) for x in ids if x]
+            for i in range(0, len(ids), 500):
+                part = ids[i:i + 500]
+                rows += c.execute(f"SELECT id, data FROM friches WHERE org IS NULL AND id IN ({','.join('?' * len(part))})",
+                                  part).fetchall()
+    for r in rows:
+        out[r["id"]] = Record.from_dict(json.loads(r["data"]))
+    return out
+
+
 def bulk_load(communes: dict[str, Record], friches: list[Record], origine: str):
     with conn() as c:
         c.executemany("INSERT OR REPLACE INTO communes VALUES (?, ?)",
@@ -242,6 +266,19 @@ def _field_records(c, ids: list[str] | None = None) -> dict[str, Record]:
                 Provenance(r["source"] or "Donnée terrain", r["date"], r["confiance"] or "eleve",
                            f"saisie terrain{(' — ' + r['auteur']) if r['auteur'] else ''}"))
     return out
+
+
+def count_sites(perimeter: dict | None = None) -> int:
+    perimeter = perimeter or {}
+    vals = perimeter.get("values") or []
+    w, wa = _visible()
+    sql, args = f"SELECT COUNT(*) FROM friches WHERE {w}", list(wa)
+    col = {"departement": "departement", "epci": "epci", "communes": "code_insee", "ids": "id"}.get(perimeter.get("type", "tout"))
+    if col and vals:
+        sql += f" AND {col} IN ({','.join('?' * len(vals))})"
+        args += list(vals)
+    with conn() as c:
+        return c.execute(sql, args).fetchone()[0]
 
 
 def load_sites(perimeter: dict | None = None) -> dict[str, Record]:
@@ -493,6 +530,21 @@ def setting_get(cle: str, default=None):
 def setting_set(cle: str, valeur) -> None:
     with conn() as c:
         c.execute("INSERT OR REPLACE INTO reglages VALUES (?, ?, ?)", (cle, json.dumps(valeur, ensure_ascii=False), now()))
+
+
+def suivi_get(source: str) -> dict[str, str]:
+    """Date du dernier rafraîchissement réussi de chaque élément d'une source (« georisques:CF-123 » -> date)."""
+    with conn() as c:
+        return {r[0].split(":", 1)[1]: r[1] for r in c.execute("SELECT cle, fait_le FROM maj_suivi WHERE cle LIKE ?",
+                                                                 (source + ":%",))}
+
+
+def suivi_set(source: str, items: list[str]) -> None:
+    if not items:
+        return
+    t = now()
+    with conn() as c:
+        c.executemany("INSERT OR REPLACE INTO maj_suivi VALUES (?, ?)", [(f"{source}:{x}", t) for x in items])
 
 
 def maj_start(declencheur: str) -> int:

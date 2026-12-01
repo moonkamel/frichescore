@@ -203,7 +203,7 @@ async function showFreshness() {
   const f = S.fresh; if (!f) { toast("Statut de mise à jour indisponible."); return; }
   const [cls, lbl0] = FRESH[f.statut] || FRESH.jamais, d = f.derniere;
   const lbl = { ok: "Données à jour", warn: "Données à jour, avec réserves" }[cls] || lbl0;
-  const ET = { ok: ["ok", "à jour"], partiel: ["warn", "partiel"] };
+  const ET = { ok: ["ok", "à jour"], partiel: ["warn", "partiel"], en_cours: ["", "en rotation"] };
   const dlg = document.createElement("div");
   dlg.className = "help-dlg"; dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-label", "Fraîcheur des données");
   dlg.innerHTML = `<div class="help-box"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Fraîcheur des données</h2><button class="btn sm sec" data-x aria-label="Fermer" style="flex:0">✕</button></div>
@@ -467,6 +467,7 @@ async function boot() {
   $("#drawer").addEventListener("click", (e) => { if (e.target.dataset.close !== undefined) closeDrawer(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
   restoreView();
+  if (territoireParDefaut()) setTimeout(() => toast(`Base nationale de ${fmt(totalFriches())} friches : le classement s'ouvre sur le département qui en compte le plus. Changez de territoire dans le panneau de gauche.`, 7000), 600);
   labelControls(document.body);
   new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1) labelControls(n); })))
     .observe(document.body, { childList: true, subtree: true });
@@ -515,14 +516,31 @@ function jobsHtml(jobs) {
       ${j.etat === "erreur" ? `<div class="small delta-neg">${esc(j.erreur || "")}</div>` : ""}</div>`;
   }).join("");
 }
+/* Base nationale : le classement se fait sur un territoire (département, EPCI, communes), pas sur toute la France. */
+const totalFriches = () => ((S.meta && S.meta.perimeters.departements) || []).reduce((a, d) => a + d.n, 0);
+const baseTropLarge = () => !!(S.meta && S.meta.perimetre_max && totalFriches() > S.meta.perimetre_max);
+function territoireParDefaut() {
+  if (!baseTropLarge() || (S.perimeter.type !== "tout" && S.perimeter.values.length)) return false;
+  const deps = [...S.meta.perimeters.departements].filter((d) => d.code).sort((a, b) => b.n - a.n);
+  if (!deps.length) return false;
+  S.perimeter = { type: "departement", values: [deps[0].code] };
+  return true;
+}
 async function loadSites(silent) {
   // silent : recharge les données sans effacer la page affichée (ex. compte rendu d'import)
   if (!silent) $("#main").innerHTML = `<div class="loading">Calcul des scores du périmètre…</div>`;
-  const r = await api("/api/scores", S.perimeter);
+  let r;
+  try { r = await api("/api/scores", S.perimeter); S.sitesErreur = null; }
+  catch (e) {
+    // périmètre trop vaste (base nationale) ou erreur : message à la place du classement, le reste de l'outil reste utilisable
+    S.sites = []; S.cache = {}; S.sitesErreur = e.message;
+    return false;
+  }
   S.sites = r.sites;
   saveView();
   $("#demo-banner").hidden = !S.sites.some((s) => String(s.origine || "").startsWith("demo"));
   S.cache = {};
+  return true;
 }
 function setTab(t) {
   if (!TABS.find((x) => x[0] === t)) t = "classement";
@@ -537,6 +555,10 @@ function render() {
   saveView();
   document.querySelector(".layout").classList.toggle("side-na", NO_SIDE.has(S.tab));
   const m = $("#main"); m.classList.remove("anim"); void m.offsetWidth; m.classList.add("anim");
+  if (S.sitesErreur && !NO_SIDE.has(S.tab)) {
+    m.innerHTML = `<div class="card alert info" style="margin-top:20px" role="status"><b>Choisissez votre territoire</b><br>${esc(S.sitesErreur)}<br><span class="small">Panneau de gauche, « 1 · Périmètre » : un ou plusieurs départements, une intercommunalité ou une liste de communes.</span></div>`;
+    return;
+  }
   const f = { classement: renderClassement, vue3d: renderVue3d, contre: renderContre, couts: renderCouts, zan: renderZan, jumeau: renderJumeau, portfolio: renderPortfolio, signaux: renderSignaux, comptes: renderComptes, donnees: renderDonnees, parametres: renderParametres }[S.tab];
   f();
 }
@@ -566,7 +588,7 @@ function renderSide() {
   <div class="side-block">
     <label>1 · Périmètre</label>
     <select id="per-type">
-      ${[["tout", "Tout le référentiel"], ["departement", "Département"], ["epci", "EPCI"], ["communes", "Liste de communes"]].map(([v, l]) => `<option value="${v}" ${p.type === v ? "selected" : ""}>${l}</option>`).join("")}
+      ${[["tout", baseTropLarge() ? "Toute la France (choisissez un territoire)" : "Tout le référentiel"], ["departement", "Département"], ["epci", "EPCI"], ["communes", "Liste de communes"]].map(([v, l]) => `<option value="${v}" ${p.type === v ? "selected" : ""} ${v === "tout" && baseTropLarge() ? "disabled" : ""}>${l}</option>`).join("")}
     </select>
     ${checks}
     ${p.type !== "tout" ? `<button class="btn sm" id="per-apply" style="margin-top:6px;width:100%">Charger le périmètre</button>` : ""}
@@ -1879,6 +1901,7 @@ async function renderMaj() {
     <p class="small muted" style="margin:4px 0 8px">Chaque nuit, le serveur remet la base à jour pour que personne n'attende les API publiques. Deux modes : interroger <b>directement les API</b> (Cartofriches, Géorisques, DVF, indicateurs communaux et de site) ou télécharger les <b>packs départementaux</b> préparés par un serveur FricheScore central. Vos saisies terrain, votre portfolio et vos documents ne sont jamais modifiés ni inclus dans un pack.</p>
     <div class="grid3" style="align-items:end">
       <div><label class="small muted">Exécution</label><div><b>Chaque jour à ${esc(st.reglages.heure)}</b> <span class="small muted">(${esc(st.fuseau)}, non désactivable)</span></div></div>
+      <div><label class="small muted" for="maj-couv">Couverture</label><select id="maj-couv"><option value="nationale" ${r.couverture !== "suivie" ? "selected" : ""}>Toute la France (inventaire national complet)</option><option value="suivie" ${r.couverture === "suivie" ? "selected" : ""}>Communes déjà importées et départements listés</option></select></div>
       <div><label class="small muted">Mode</label><select id="maj-mode"><option value="apis" ${r.mode === "apis" ? "selected" : ""}>API publiques (directement)</option><option value="pack" ${r.mode === "pack" ? "selected" : ""}>Packs d'un serveur FricheScore central</option></select></div>
       <div style="grid-column:1 / 3"><label class="small muted">Départements couverts entièrement (toutes leurs communes), séparés par des virgules</label><input type="text" id="maj-deps" value="${esc(r.departements.join(", "))}" placeholder="ex. 59, 62"></div>
       <div id="maj-url-box"><label class="small muted">Adresse du serveur central</label><input type="text" id="maj-url" value="${esc(r.pack_url)}" placeholder="https://frichescore.mon-organisme.fr"></div>
@@ -1911,7 +1934,7 @@ async function renderMaj() {
   const deps = (v) => v.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
   $("#maj-save").onclick = async () => {
     try {
-      await api("/api/maj", { mode: $("#maj-mode").value, departements: deps($("#maj-deps").value),
+      await api("/api/maj", { couverture: $("#maj-couv").value, mode: $("#maj-mode").value, departements: deps($("#maj-deps").value),
         pack_url: $("#maj-url").value, rafraichir_fichiers: $("#maj-refresh").checked, publier_packs: $("#maj-pub").checked, signaux_bodacc: $("#maj-bodacc").checked }, "PUT");
       toast("Réglages de mise à jour enregistrés."); renderMaj();
     } catch (e) { $("#maj-out").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }

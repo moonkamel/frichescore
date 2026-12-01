@@ -61,6 +61,22 @@ def _compact_usage(ur: dict) -> dict:
     }
 
 
+PERIMETRE_MAX = int(os.environ.get("FRICHESCORE_PERIMETRE_MAX", "6000"))
+
+
+class PerimetreTropLarge(ValueError):
+    """Périmètre trop vaste pour un calcul interactif (base nationale) : l'utilisateur choisit son territoire."""
+
+
+def _sites(perimeter: dict | None):
+    n = db.count_sites(perimeter or {})
+    if n > PERIMETRE_MAX:
+        raise PerimetreTropLarge(f"Ce périmètre compte {n:,} friches : choisissez un ou plusieurs départements "
+                                 f"ou intercommunalités (jusqu'à {PERIMETRE_MAX:,} friches) pour un classement "
+                                 "instantané.".replace(",", " "))
+    return db.load_sites(perimeter)
+
+
 def _refs(rec) -> str | None:
     """Références cadastrales et SIREN (propriétaire, exploitants ICPE) : pour la recherche du classement."""
     out = list(rec.get("_refcad") or [])
@@ -71,7 +87,7 @@ def _refs(rec) -> str | None:
 
 
 def scores(perimeter: dict) -> dict:
-    sites = db.load_sites(perimeter)
+    sites = _sites(perimeter)
     port = db.portfolio()
     sig = db.signal_counts()
     out = []
@@ -123,12 +139,12 @@ def site_detail(sid: str, weights: dict | None, d5: bool, usage: str | None = No
 
 # ---------------------------------------------------------- contre-analyse
 def stress(perimeter, usage, weights, d5, hyp, top_n):
-    sites = db.load_sites(perimeter)
+    sites = _sites(perimeter)
     return run_scenario(sites, usage, _w(weights, d5), d5, hyp, top_n)
 
 
 def mc(perimeter, usage, weights, d5, hyp, top_n, runs):
-    sites = db.load_sites(perimeter)
+    sites = _sites(perimeter)
     return monte_carlo(sites, usage, _w(weights, d5), d5, hyp, top_n, runs)
 
 
@@ -156,7 +172,7 @@ def compare_sites(a: dict, b: dict, weights, d5):
 
 # ------------------------------------------------------ vues agrégées
 def heat(perimeter, usage, weights, d5, level):
-    sites = db.load_sites(perimeter)
+    sites = _sites(perimeter)
     ranked = base_ranking(sites, usage, _w(weights, d5), d5)
     return heatmap(ranked, sites, level)
 
@@ -164,7 +180,7 @@ def heat(perimeter, usage, weights, d5, level):
 def etudes(perimeter, usage, weights, d5, top_n: int = 10, budget_keur: float | None = None) -> dict:
     """Quelle étude lancer en premier : probabilité qu'une étude change la sélection du top N."""
     from .scoring.etudes import valeur_information
-    sites = db.load_sites(perimeter)
+    sites = _sites(perimeter)
     w = _w(weights, d5)
     ranked = base_ranking(sites, usage, w, d5)
     stages = {k: v["stage"] for k, v in db.portfolio().items()}
@@ -173,7 +189,7 @@ def etudes(perimeter, usage, weights, d5, top_n: int = 10, budget_keur: float | 
 
 
 def zan(perimeter, usage, weights, d5):
-    sites = db.load_sites(perimeter)
+    sites = _sites(perimeter)
     ranked = base_ranking(sites, usage, _w(weights, d5), d5)
     stages = {k: v["stage"] for k, v in db.portfolio().items()}
     ranked = {k: v for k, v in ranked.items() if stages.get(k) != "abandonnee"}
@@ -271,7 +287,7 @@ def field_delete(sid, row_id, weights, d5):
 
 # --------------------------------------------------------------- exports
 def _ranking(perimeter, usage, weights, d5):
-    sites = db.load_sites(perimeter)
+    sites = _sites(perimeter)
     w = _w(weights, d5)
     ranked = base_ranking(sites, usage, w, d5)
     order = sorted(ranked, key=lambda k: -ranked[k]["g"]["global"])

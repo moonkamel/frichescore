@@ -100,7 +100,7 @@ def test_mise_a_jour_apis_journal_et_ecarts(c, monkeypatch):
     monkeypatch.setattr(service, "ingest_cartofriches", fake_ingest)
     monkeypatch.setattr(service, "enrich_sites", lambda *a, **k: {"erreurs": []})  # friches CSV d'autres tests : pas de réseau
     monkeypatch.setattr(service, "enrich_communes", lambda *a, **k: {"erreurs": []})
-    r = {**maj.DEFAUT, "departements": ["59"], "rafraichir_fichiers": True}
+    r = {**maj.DEFAUT, "couverture": "suivie", "departements": ["59"], "rafraichir_fichiers": True}
     res = maj.executer(None, "manuel", r)
     assert seen["codes"] == ["59350", "59999"] and seen["max_codes"] is None and seen["refresh"] is True
     assert [x["id"] for x in res["absentes_de_cartofriches"]] == ["cf-disparue"]  # signalée, pas supprimée

@@ -230,7 +230,42 @@ mise à jour (à jour, avec réserves, en cours, en échec, en retard de plus de
 Géorisques, DVF, indicateurs communaux, indicateurs de site, BODACC) avec ses messages, prochaine exécution, dernière
 sauvegarde et date des données de chaque source. API : `GET /api/fraicheur`.
 
-Deux modes de mise à jour (réglage d'exploitation, **Données → Mise à jour automatique et packs de données**) :
+**Couverture : toute la France, par défaut.** Chaque nuit :
+
+1. **Inventaire national des friches** : l'export complet « Sites référencés dans Cartofriches » (Cerema,
+   data.gouv.fr, environ 25 Mo, outre-mer compris) est relu. Un seul fichier, retéléchargé dès que le Cerema en
+   publie une nouvelle version : c'est bien plus fiable que 35 000 appels à l'API, commune par commune. Les
+   nouvelles friches sont ajoutées. Les friches connues sont mises à jour sans perdre ce qui a déjà été récupéré
+   (Géorisques, indicateurs, saisies). Les friches retirées de l'inventaire sont signalées, jamais supprimées. Un
+   fichier tronqué (moins de 1 000 lignes) est refusé et la base reste intacte.
+2. **Rafraîchissement tournant de toutes les autres sources**, chacune à son rythme, les nouvelles friches en
+   premier :
+
+   | Source | Rythme | Échelle |
+   |---|---|---|
+   | Géorisques (BASOL, BASIAS/CASIAS, SIS, ICPE) | 7 jours | chaque friche |
+   | Indicateurs de site (gare, transports, ensoleillement, risques, PLU, zones humides) | 30 jours | chaque friche |
+   | DVF (prix et transactions) | 30 jours | chaque commune portant une friche |
+   | Indicateurs communaux (INSEE, LOVAC, SITADEL, zonage ABC, ENAF) | 30 jours | chaque commune portant une friche |
+   | Signaux BODACC | chaque nuit | SIREN connus |
+
+   Le travail se fait dans un **budget de 5 heures par nuit** (`FRICHESCORE_MAJ_DUREE_MAX`). La progression est
+   enregistrée lot par lot : ce qui n'a pas été traité reprend la nuit suivante, et un arrêt du serveur ne fait rien
+   perdre. Les rythmes se règlent avec `FRICHESCORE_FREQ_GEORISQUES`, `_SITES`, `_DVF` et `_COMMUNES` (en jours).
+   **La première fois**, la base nationale complète demande plusieurs nuits avant que toutes les sources soient
+   renseignées pour toutes les friches. Le panneau de fraîcheur affiche chaque nuit ce qui a été traité et ce qui
+   reste (statut « en rotation », qui n'est pas une erreur).
+3. **Classement par territoire** : au-delà de 6 000 friches (`FRICHESCORE_PERIMETRE_MAX`), le classement demande de
+   choisir un ou plusieurs départements, une intercommunalité ou des communes. À la première ouverture, l'outil
+   s'ouvre sur le département qui compte le plus de friches. Le cache des évaluations est borné
+   (`FRICHESCORE_CACHE_SITES`, 8 000 sites) pour tenir en mémoire.
+
+Prévoir pour la base nationale : 4 Go de mémoire, et quelques Go de disque pour la base, les fichiers nationaux en
+cache et les sauvegardes.
+
+Trois modes de mise à jour (réglage d'exploitation, **Données → Mise à jour automatique et packs de données**) :
+**toute la France** (défaut, ci-dessus), ou bien l'un des deux modes suivants, limités aux communes déjà importées
+et aux départements listés :
 
 - **mode API publiques** : réinterroge Cartofriches, Géorisques, DVF et les indicateurs communaux et de site pour les
   communes portant déjà des friches Cartofriches et pour **toutes les communes des départements listés** (comptez

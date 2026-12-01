@@ -12,8 +12,10 @@ from __future__ import annotations
 from datetime import date
 import hashlib
 import json
+import os
 import re
 import threading
+from collections import OrderedDict
 
 from . import config as C
 from .cost import compute_cost
@@ -208,8 +210,10 @@ def recommendations(rec: Record, ur: dict | None = None) -> list[dict]:
 
 
 # ---------------------------------------------------------------- site complet
-_CACHE: dict = {}
-_CACHE_MAX = 60000
+# Cache borné, du moins récemment utilisé au plus récent : avec la base nationale (≈ 25 000 friches), garder toutes les
+# évaluations coûterait plusieurs Go de mémoire. Réglable : FRICHESCORE_CACHE_SITES.
+_CACHE: "OrderedDict" = OrderedDict()
+_CACHE_MAX = int(os.environ.get("FRICHESCORE_CACHE_SITES", "8000"))
 _CACHE_LOCK = threading.Lock()
 
 
@@ -227,14 +231,16 @@ def evaluate_site(rec: Record, hyp: dict | None = None, usages: list[str] | None
         return _evaluate_site(rec, hyp, usages, today)
     from . import params  # la version change aussi quand un autre organisme applique ses paramètres
     key = (params.VERSION, today or date.today(), tuple(usages) if usages else None, _fingerprint(rec))
-    hit = _CACHE.get(key)
-    if hit is not None:
-        return hit
+    with _CACHE_LOCK:
+        hit = _CACHE.get(key)
+        if hit is not None:
+            _CACHE.move_to_end(key)
+            return hit
     res = _evaluate_site(rec, None, usages, today)
     with _CACHE_LOCK:
-        if len(_CACHE) >= _CACHE_MAX:
-            _CACHE.clear()
         _CACHE[key] = res
+        while len(_CACHE) > _CACHE_MAX:
+            _CACHE.popitem(last=False)
     return res
 
 
