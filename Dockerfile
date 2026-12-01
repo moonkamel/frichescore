@@ -11,6 +11,9 @@ COPY frontend ./frontend
 COPY site ./site
 COPY tests ./tests
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+# Un dépôt cloné sous Windows peut convertir les fins de ligne en CRLF : le script ne serait alors plus exécutable
+# (« exec docker-entrypoint.sh: no such file or directory »). On les remet au format Unix quoi qu'il arrive.
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh && chmod 755 /usr/local/bin/docker-entrypoint.sh
 VOLUME ["/data"]
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

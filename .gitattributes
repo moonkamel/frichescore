@@ -1,0 +1,3 @@
+# Fins de ligne Unix obligatoires pour les scripts exécutés dans le conteneur Linux (même sur un poste Windows)
+*.sh text eol=lf
+Dockerfile text eol=lf
